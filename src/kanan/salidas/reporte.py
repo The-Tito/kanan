@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from html import escape
 from pathlib import Path
 
+from kanan.config import ConfigMapa
 from kanan.optimizacion.aptitud import ETIQUETAS, OBJETIVOS
 from kanan.salidas.tablas import Fila
 
@@ -19,6 +20,38 @@ ENLACE_ZONA_REAL = (
     "https://www.google.com/maps/search/?api=1"
     "&query=Reserva+de+la+Biosfera+La+Sepultura,+Chiapas"
 )
+
+
+def vista_de_zona(mapa: ConfigMapa) -> tuple[str, str, str, bool]:
+    """(nombre, vista incrustada, enlace, ¿es la zona del cálculo?) de Google Maps."""
+    if mapa.tipo != "inegi":
+        return ZONA_REAL, MAPA_ZONA_REAL, ENLACE_ZONA_REAL, False
+    punto = f"{mapa.latitud:.5f},{mapa.longitud:.5f}"
+    return (
+        f"Zona de Chiapas ({punto})",
+        f"https://maps.google.com/maps?q={punto}&t=k&z=13&hl=es&output=embed",
+        f"https://www.google.com/maps/search/?api=1&query={punto}",
+        True,
+    )
+
+AVISO = {
+    "sintetico": "Prototipo de apoyo a la decisión sobre un <b>mapa sintético</b> con los "
+    "rasgos de La Sepultura. El modelo de fuego es una simplificación: estos resultados no son "
+    "una recomendación operativa.",
+    "inegi": "Prototipo de apoyo a la decisión sobre una <b>zona de Chiapas con datos de "
+    "INEGI</b>. El modelo de fuego y el catálogo de vegetación son simplificaciones: estos "
+    "resultados no son una recomendación operativa.",
+}
+ZONA_REAL_HTML = f"""
+<h2>La zona real</h2>
+<p>{escape(ZONA_REAL)}, vista satelital de Google Maps. Es solo una referencia visual: los
+resultados de este reporte se calcularon sobre el mapa sintético de arriba, no sobre este
+terreno.</p>
+<iframe class="mapa-real" src="{escape(MAPA_ZONA_REAL)}" title="Google Maps: {escape(ZONA_REAL)}"
+        referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+<p class="sub">El mapa necesita conexión a internet. Si no aparece,
+<a href="{escape(ENLACE_ZONA_REAL)}" target="_blank" rel="noopener">ábrelo en Google Maps</a>.</p>
+"""
 
 CSS = """
 :root { --tinta:#0b0b0b; --secundaria:#52514e; --tenue:#898781; --linea:#e1e0d9;
@@ -83,6 +116,8 @@ class DatosReporte:
     comparacion: list[Fila]
     metodos_kanan: set[str] = field(default_factory=set)
     notas: list[str] = field(default_factory=list)
+    origen: str = "sintetico"
+    """Fuente del mapa (``config.TIPOS_DE_MAPA``); cambia los avisos y la sección de zona real."""
 
 
 def _numero(valor: object) -> str:
@@ -148,6 +183,8 @@ def generar_reporte(datos: DatosReporte, ruta: Path) -> None:
     parametros = _tabla(["Parámetro", "Valor"], [[p, v] for p, v in datos.parametros])
     notas = "".join(f"<li>{escape(n)}</li>" for n in datos.notas)
     f = datos.figuras
+    aviso = AVISO[datos.origen]
+    zona_real = ZONA_REAL_HTML if datos.origen == "sintetico" else ""
     html = f"""<!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -155,9 +192,7 @@ def generar_reporte(datos: DatosReporte, ruta: Path) -> None:
 <body><main>
 <h1>Kanan</h1>
 <p class="sub">Optimización de brechas cortafuego con NSGA-II · reporte de corrida</p>
-<div class="aviso">Prototipo de apoyo a la decisión sobre un <b>mapa sintético</b> con los
-rasgos de La Sepultura. El modelo de fuego es una simplificación: estos resultados no son una
-recomendación operativa.</div>
+<div class="aviso">{aviso}</div>
 <div class="cifras">{cifras}</div>
 <p>{escape(datos.conclusion)}</p>
 
@@ -182,14 +217,7 @@ algoritmo nunca vio durante la optimización.</p>
   {_figura(f["riesgo"], "Mapa de riesgo de ignición")}
 </div>
 
-<h2>La zona real</h2>
-<p>{escape(ZONA_REAL)}, vista satelital de Google Maps. Es solo una referencia visual: los
-resultados de este reporte se calcularon sobre el mapa sintético de arriba, no sobre este
-terreno.</p>
-<iframe class="mapa-real" src="{escape(MAPA_ZONA_REAL)}" title="Google Maps: {escape(ZONA_REAL)}"
-        referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
-<p class="sub">El mapa necesita conexión a internet. Si no aparece,
-<a href="{escape(ENLACE_ZONA_REAL)}" target="_blank" rel="noopener">ábrelo en Google Maps</a>.</p>
+{zona_real}
 
 <h2>Parámetros de la corrida</h2>
 {parametros}

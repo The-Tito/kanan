@@ -29,3 +29,22 @@ con datos de INEGI, sin tocar el simulador ni el algoritmo genético.
 - El mapa sintético es idéntico al anterior para varias semillas y formas.
 - El registro coincide con los tipos de la configuración; los tipos desconocidos se explican.
 - La ignición suma 1, no cae sobre agua ni poblados y crece cerca de caminos.
+
+## Fase 2: qué se construye
+
+1. `dominio/mapa_inegi.py`: consulta de elevación (WCS) y vegetación (WFS), caché, asignación de
+   clases al catálogo, poblados por manchas (ADR 015).
+2. `ConfigMapa`: `longitud`, `latitud` y `cache`; validación de que la zona esté en Chiapas y la
+   celda mida al menos 30 m.
+3. La comparación omite "alrededor de poblados" si la zona no tiene; las notas, parámetros y
+   avisos del reporte y de la app dependen de `Mapa.origen`.
+4. App actual: fuente de mapa, zona de Chiapas (ocho de ejemplo u otra por coordenadas) y vista
+   de Google Maps de la zona elegida.
+5. `configs/inegi.yaml` de ejemplo.
+
+## Pruebas de la fase 2
+
+- Sin red: las respuestas de INEGI se simulan; se prueban la construcción, la caché, las
+  respuestas inválidas, los fallos de red, la zona sin datos y la asignación de clases.
+- Una corrida completa y la app funcionan con una zona sin poblados.
+- Opcional en línea: `KANAN_PRUEBAS_RED=1 pytest tests/test_mapa_inegi.py`.

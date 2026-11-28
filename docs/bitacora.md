@@ -187,3 +187,13 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
   `dominio/capas.py` para que otras fuentes apliquen la misma regla.
 - `Mapa` gana el campo `origen`. El mapa sintético quedó idéntico celda por celda (tres
   semillas, dos formas). Decisión en el ADR 014 y plan en `docs/planes/10-fuentes-de-mapa.md`.
+
+## 2026-11-28 · Mapa de INEGI para Chiapas (`feature/inegi-map-source`)
+
+- Nueva fuente de mapa `inegi`: elevación (WCS, CEM 3.0 a 30 m) y vegetación (WFS) de una zona
+  de Chiapas por rectángulo, con caché local y sin dependencias nuevas (ADR 015).
+- Se probó en ocho zonas de Chiapas (Sierra Madre, Frailesca, Depresión Central, Altos, Selva
+  Lacandona, Costa, Soconusco y Norte): cada mapa se arma en 1 a 2 s.
+- Los poblados salen de las clases de asentamientos de INEGI; una zona sin poblados se corre
+  sin el método de referencia "alrededor de poblados".
+- La app actual permite elegir la fuente y la zona. Faltan caminos y ríos (fase 3).

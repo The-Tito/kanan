@@ -6,14 +6,22 @@ y ``kanan.simulacion``; aquí solo están los valores que cambian entre corridas
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-TIPOS_DE_MAPA = ("sintetico",)
+TIPOS_DE_MAPA = ("sintetico", "inegi")
 """Fuentes de mapa disponibles; cada una se construye en ``kanan.dominio.fuentes``."""
+
+
+LIMITES_CHIAPAS = (-94.14, 14.53, -90.37, 17.98)
+"""Rectángulo (oeste, sur, este, norte) que envuelve a Chiapas; no es su frontera exacta."""
+METROS_POR_GRADO = 111_320.0
+TAM_CELDA_MIN_INEGI_M = 30.0
+"""Resolución del Continuo de Elevaciones Mexicano que se consulta."""
 
 
 @dataclass(frozen=True)
@@ -23,6 +31,31 @@ class ConfigMapa:
     columnas: int = 80
     tam_celda_m: float = 100.0
     semilla: int = 7
+    """Solo la usa el mapa sintético."""
+    longitud: float = -93.464
+    latitud: float = 16.236
+    """Centro de la zona (grados); solo lo usa el mapa ``inegi``. Por omisión, la Sierra Madre
+    de Chiapas en el límite de La Sepultura."""
+    cache: str = ""
+    """Carpeta donde se guardan las respuestas de INEGI; vacío usa ``~/.cache/kanan/inegi``."""
+
+
+def limites_zona(mapa: ConfigMapa) -> tuple[float, float, float, float]:
+    """Rectángulo (oeste, sur, este, norte) en grados que cubre la cuadrícula del mapa.
+
+    Convierte metros a grados con 111 320 m por grado de latitud y ese valor por el coseno de
+    la latitud para la longitud; basta para zonas de decenas de kilómetros.
+    """
+    medio_alto = mapa.filas * mapa.tam_celda_m / METROS_POR_GRADO / 2
+    medio_ancho = (
+        mapa.columnas * mapa.tam_celda_m / (METROS_POR_GRADO * math.cos(math.radians(mapa.latitud)))
+    ) / 2
+    return (
+        mapa.longitud - medio_ancho,
+        mapa.latitud - medio_alto,
+        mapa.longitud + medio_ancho,
+        mapa.latitud + medio_alto,
+    )
 
 
 @dataclass(frozen=True)
@@ -111,6 +144,25 @@ class Config:
             raise ValueError(
                 f"tipo de mapa no soportado: {self.mapa.tipo!r}; disponibles: "
                 f"{', '.join(TIPOS_DE_MAPA)}"
+            )
+        if self.mapa.tipo == "inegi":
+            self._validar_zona_inegi()
+
+    def _validar_zona_inegi(self) -> None:
+        m = self.mapa
+        if m.tam_celda_m < TAM_CELDA_MIN_INEGI_M:
+            raise ValueError(
+                f"con INEGI la celda debe medir al menos {TAM_CELDA_MIN_INEGI_M:.0f} m "
+                "(resolución del relieve disponible)"
+            )
+        if not (10 <= m.filas <= 400 and 10 <= m.columnas <= 400):
+            raise ValueError("con INEGI el mapa debe tener entre 10 y 400 celdas por lado")
+        oeste, sur, este, norte = limites_zona(m)
+        o, s, e, n = LIMITES_CHIAPAS
+        if oeste < o or este > e or sur < s or norte > n:
+            raise ValueError(
+                "la zona sale de Chiapas; elige un centro más adentro o una zona más pequeña "
+                f"(longitud {o} a {e}, latitud {s} a {n})"
             )
 
     def a_dict(self) -> dict[str, Any]:

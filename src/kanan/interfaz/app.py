@@ -28,12 +28,14 @@ from kanan.aplicacion.corrida import (
     filas_planes_elegidos,
     nombre_kanan,
 )
-from kanan.config import Config
+from kanan.config import Config, ConfigMapa
 from kanan.dominio.fuentes import construir_mapa
+from kanan.dominio.mapa import ErrorDeMapa
+from kanan.dominio.mapa_inegi import ZONAS_CHIAPAS
 from kanan.optimizacion.aptitud import AREA, COSTO, ETIQUETAS, OBJETIVOS
 from kanan.optimizacion.seleccion import MENOR_AREA, NOMBRES
 from kanan.salidas import estilo, graficas, mapas, tablas
-from kanan.salidas.reporte import ENLACE_ZONA_REAL, MAPA_ZONA_REAL, ZONA_REAL
+from kanan.salidas.reporte import vista_de_zona
 
 PREAJUSTES = {
     "Rápida (unos 10 s)": {"poblacion": 40, "generaciones": 40, "entrenamiento": 100,
@@ -45,6 +47,8 @@ PREAJUSTES = {
 # Streamlit muestra en la página las cadenas sueltas del guion.)
 VELOCIDADES = {"Lenta": 0.35, "Normal": 0.12, "Rápida": 0.0}
 MAX_CUADROS_REPRODUCCION = 60
+FUENTES_MAPA = {"Sintético": "sintetico", "INEGI (Chiapas)": "inegi"}
+OTRA_ZONA = "Otra (coordenadas)"
 OTRO_PLAN = "Otro plan del frente"
 SELECCIONADO = "Seleccionado"
 
@@ -76,6 +80,26 @@ def barra_lateral() -> tuple[Config, bool]:
         pre = PREAJUSTES[nombre]
         n = list(PREAJUSTES).index(nombre)  # cambia las claves para reiniciar los campos
         pulsado = st.button("Ejecutar", type="primary", width="stretch", key="ejecutar")
+
+        with st.expander("Mapa", expanded=True):
+            fuente = FUENTES_MAPA[st.radio("Fuente del mapa", list(FUENTES_MAPA),
+                                           key="fuente_mapa")]  # fmt: skip
+            mapa_config = base.mapa
+            if fuente == "inegi":
+                zona = st.selectbox("Zona de Chiapas", [*ZONAS_CHIAPAS, OTRA_ZONA], key="zona")
+                lon0, lat0 = ZONAS_CHIAPAS.get(zona, (base.mapa.longitud, base.mapa.latitud))
+                longitud = st.number_input("Longitud (centro)", -94.14, -90.37, lon0, 0.01,
+                                           format="%.4f", key=f"longitud-{zona}")  # fmt: skip
+                latitud = st.number_input("Latitud (centro)", 14.53, 17.98, lat0, 0.01,
+                                          format="%.4f", key=f"latitud-{zona}")  # fmt: skip
+                st.caption("Datos de INEGI de una zona de 8 × 8 km; la primera consulta de "
+                           "cada zona necesita internet.")  # fmt: skip
+                mapa_config = replace(base.mapa, tipo="inegi", longitud=float(longitud),
+                                      latitud=float(latitud))  # fmt: skip
+            else:
+                semilla_mapa = st.number_input("Semilla del mapa", 0, 999_999, base.mapa.semilla,
+                                               key="semilla_mapa")  # fmt: skip
+                mapa_config = replace(base.mapa, semilla=int(semilla_mapa))
 
         with st.expander("Brechas y presupuesto", expanded=True):
             presupuesto = st.number_input("Presupuesto (pesos)", 50_000, 2_000_000,
@@ -119,6 +143,7 @@ def barra_lateral() -> tuple[Config, bool]:
 
     config = replace(
         base,
+        mapa=mapa_config,
         brechas=replace(base.brechas, presupuesto=float(presupuesto), k=int(k),
                         longitud_min_m=float(lon_min), longitud_max_m=float(lon_max)),
         fuego=replace(base.fuego, duracion_max=int(duracion)),
@@ -148,7 +173,12 @@ def correr(config: Config) -> ResultadoCorrida | None:
         if mensaje.startswith("Validando"):
             barra.progress(0.85, text=f"{mensaje}…")
 
-    resultado = ejecutar(config, avisar, progreso)
+    try:
+        resultado = ejecutar(config, avisar, progreso)
+    except (ErrorDeMapa, ValueError) as error:
+        barra.empty()
+        st.error(f"No se pudo preparar el mapa: {error}")
+        return None
     barra.empty()
     return resultado
 
@@ -351,18 +381,37 @@ def pestana_evolucion(resultado: ResultadoCorrida) -> None:
     ))  # fmt: skip
 
 
+@st.cache_resource(show_spinner="Cargando el mapa…")
+def mapa_de(config_mapa: ConfigMapa):
+    """El mapa se arma una vez por configuración; con INEGI evita repetir las consultas."""
+    return construir_mapa(config_mapa)
+
+
 def pestana_zona(config: Config) -> None:
-    mapa = construir_mapa(config.mapa)
-    st.caption("El algoritmo trabaja sobre este mapa sintético, con los rasgos de La Sepultura.")
+    try:
+        mapa = mapa_de(config.mapa)
+    except (ErrorDeMapa, ValueError) as error:
+        st.error(f"No se pudo preparar el mapa: {error}")
+        return
+    if mapa.origen == "inegi":
+        st.caption("El algoritmo trabaja sobre esta zona de Chiapas con datos de INEGI. Los "
+                   "tipos de vegetación son una asignación aproximada a los del catálogo y "
+                   "esta zona no incluye caminos ni ríos.")  # fmt: skip
+    else:
+        st.caption("El algoritmo trabaja sobre este mapa sintético, con los rasgos de "
+                   "La Sepultura.")  # fmt: skip
     izquierda, derecha = st.columns(2)
     with izquierda:
         mostrar(mapas.figura_mapa(mapa, None))
     with derecha:
         mostrar(mapas.figura_riesgo(mapa))
+    nombre, vista, enlace, calcula_sobre_ella = vista_de_zona(config.mapa)
     st.subheader("La zona real")
-    st.caption(f"{ZONA_REAL}, en Google Maps. Solo es referencia visual: no se calcula sobre "
-               f"este terreno. Requiere internet; [abrir en Google Maps]({ENLACE_ZONA_REAL}).")  # fmt: skip
-    st.iframe(MAPA_ZONA_REAL, height=460)
+    st.caption(f"{nombre}, en Google Maps. "
+               + ("Es la misma zona sobre la que se calcula. " if calcula_sobre_ella
+                  else "Solo es referencia visual: no se calcula sobre este terreno. ")
+               + f"Requiere internet; [abrir en Google Maps]({enlace}).")  # fmt: skip
+    st.iframe(vista, height=460)
 
 
 def pestana_datos(resultado: ResultadoCorrida) -> None:
@@ -404,7 +453,7 @@ def main() -> None:
     resultado: ResultadoCorrida | None = st.session_state.get("resultado")
     st.title("Kanan")
     st.caption("Dónde construir brechas cortafuego, decidido por un algoritmo genético "
-               "multiobjetivo. Prototipo sobre un mapa sintético: no es una recomendación "
+               "multiobjetivo. Prototipo de apoyo a la decisión: no es una recomendación "
                "operativa.")  # fmt: skip
     if resultado is None:
         st.info("Ajusta los parámetros en la barra lateral y pulsa **Ejecutar**.")

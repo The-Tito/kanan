@@ -55,3 +55,22 @@ def test_una_configuracion_invalida_se_explica():
     app.button(key="ejecutar").click().run()
     assert not app.exception
     assert "par" in app.error[0].value
+
+
+def test_la_app_corre_con_una_zona_de_inegi(monkeypatch, tmp_path):
+    """La zona de Chiapas se elige en la barra lateral; INEGI se simula sin red."""
+    from kanan.dominio import mapa_inegi
+    from tests.test_mapa_inegi import _respuestas
+
+    zona = mapa_inegi.ConfigMapa(tipo="inegi", cache=str(tmp_path))
+    tiff, texto = _respuestas(zona)
+    monkeypatch.setattr(mapa_inegi, "_pedir", lambda url: tiff if "wcs" in url else texto)
+
+    app = AppTest.from_file(APP, default_timeout=120).run()
+    app.radio(key="fuente_mapa").set_value("INEGI (Chiapas)").run()
+    assert not app.exception
+    app.selectbox(key="zona").set_value("Costa (Tonalá)").run()
+    assert not app.exception
+    assert "Datos de INEGI" in app.sidebar.caption[-1].value or any(
+        "INEGI" in c.value for c in app.sidebar.caption
+    )

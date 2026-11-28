@@ -13,6 +13,10 @@ import numpy as np
 from kanan.dominio import catalogos as cat
 
 
+class ErrorDeMapa(RuntimeError):
+    """Una fuente de mapa no pudo entregar los datos (red, formato o zona sin datos)."""
+
+
 @dataclass(frozen=True)
 class Mapa:
     vegetacion: np.ndarray

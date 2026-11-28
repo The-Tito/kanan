@@ -1,0 +1,9 @@
+# Corrida sobre una zona real de Chiapas con datos de INEGI (8 x 8 km).
+# La primera consulta de cada zona necesita internet; después se usa la caché.
+mapa:
+  tipo: inegi
+  longitud: -93.464   # centro de la zona, en grados
+  latitud: 16.236
+  filas: 80
+  columnas: 80
+  tam_celda_m: 100.0
