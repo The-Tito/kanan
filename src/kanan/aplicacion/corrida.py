@@ -219,10 +219,11 @@ def _parametros(config: Config, resultado: ResultadoCorrida) -> list[tuple[str, 
 NOTA_MAPA = {
     "sintetico": "El mapa es sintético: imita relieve, vegetación, poblados y caminos del área, "
     "pero no es La Sepultura real.",
-    "inegi": "El mapa se armó con datos de INEGI (relieve CEM 3.0 y uso del suelo y vegetación) "
-    "llevados a la cuadrícula; las clases de vegetación de INEGI se asignaron a los siete "
-    "tipos del catálogo de Kanan, así que el combustible es una aproximación. Esta zona no incluye "
-    "caminos ni ríos.",
+    "inegi": "El mapa se armó con datos de INEGI (relieve CEM 3.0, uso del suelo y vegetación, "
+    "localidades, red vial y corrientes de agua) llevados a la cuadrícula; las clases de "
+    "vegetación de INEGI se asignaron a los siete tipos del catálogo de Kanan, así que el "
+    "combustible es una aproximación. Las corrientes son las perennes de la escala 1:250 000: "
+    "los arroyos menores no aparecen.",
 }
 
 

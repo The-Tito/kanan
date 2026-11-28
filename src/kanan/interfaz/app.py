@@ -395,8 +395,8 @@ def pestana_zona(config: Config) -> None:
         return
     if mapa.origen == "inegi":
         st.caption("El algoritmo trabaja sobre esta zona de Chiapas con datos de INEGI. Los "
-                   "tipos de vegetación son una asignación aproximada a los del catálogo y "
-                   "esta zona no incluye caminos ni ríos.")  # fmt: skip
+                   "tipos de vegetación son una asignación aproximada a los del catálogo; los "
+                   "ríos son solo las corrientes perennes de escala 1:250 000.")  # fmt: skip
     else:
         st.caption("El algoritmo trabaja sobre este mapa sintético, con los rasgos de "
                    "La Sepultura.")  # fmt: skip

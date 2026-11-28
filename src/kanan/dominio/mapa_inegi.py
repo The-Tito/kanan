@@ -1,14 +1,15 @@
 """Mapa de una zona de Chiapas armado con datos públicos de INEGI.
 
-Dos consultas por rectángulo, sin descargar archivos completos:
+Consultas por rectángulo, sin descargar archivos completos:
 
 - Elevación: Continuo de Elevaciones Mexicano 3.0 a 30 m, por WCS (GeoTIFF).
 - Uso del suelo y vegetación: polígonos con su clase, por WFS (GeoJSON).
+- Localidades (polígonos), red vial y caminos (líneas) y corrientes de agua (líneas), por WFS.
 
 Las respuestas se guardan en una carpeta de caché; con ella el mismo mapa se reconstruye sin
-red y sin que cambie. De la capa de vegetación salen también los poblados (clases
-"asentamientos humanos" y "zona urbana") y el agua. Esa capa no trae caminos ni ríos: por ahora
-el mapa no tiene caminos y el agua son solo los cuerpos de agua.
+red y sin que cambie. Los poblados salen de las localidades y de las clases "asentamientos
+humanos" y "zona urbana" de la vegetación; el agua, de los cuerpos de agua y de las corrientes
+perennes; los caminos, de la red vial y los caminos de terracería.
 """
 
 from __future__ import annotations
@@ -43,6 +44,13 @@ RESOLUCION_GRADOS = 0.0002777778
 URL_WFS = "https://mapas.inegi.org.mx/geoserver/Sitio_Inegi/ows"
 CAPA_VEGETACION = "Sitio_Inegi:union_d_polygon"
 MAX_POLIGONOS = 20_000
+CAPAS_VIALES = ("Sitio_Inegi:red_vial", "Sitio_Inegi:caminos")
+CAPA_LOCALIDADES = "Sitio_Inegi:Localidades"
+CAPA_CORRIENTES = "Sitio_Inegi:corriente_de_agua_250k"
+CORRIENTES_COMO_AGUA = ("PERENNE",)
+"""Tipos de corriente que se pintan como agua; las intermitentes se secan y no frenan el fuego."""
+FRACCION_LOCALIDAD = 0.2
+"""Parte mínima de una celda cubierta por una localidad para contarla como poblado."""
 SUPERMUESTREO = 8
 """Subceldas por lado al dibujar los polígonos, para decidir cada celda por mayoría."""
 ELEVACION_VALIDA = (-100.0, 5000.0)
@@ -152,32 +160,56 @@ def obtener_elevacion(config: ConfigMapa) -> np.ndarray:
 # --- Vegetación ---------------------------------------------------------------------------
 
 
-def _decodificar_vegetacion(crudo: bytes) -> list[dict]:
+def _decodificar_objetos(crudo: bytes, que: str = "polígonos de vegetación") -> list[dict]:
     try:
         datos = json.loads(crudo)
-        poligonos = datos["features"]
+        objetos = datos["features"]
     except (ValueError, KeyError, TypeError) as error:
         detalle = crudo[:200].decode("utf-8", "replace").strip()
-        raise ErrorDeMapa(f"INEGI no devolvió polígonos de vegetación: {detalle}") from error
-    if len(poligonos) > MAX_POLIGONOS:
-        raise ErrorDeMapa("la zona tiene demasiados polígonos; elige una zona más pequeña")
-    return poligonos
+        raise ErrorDeMapa(f"INEGI no devolvió {que}: {detalle}") from error
+    if len(objetos) > MAX_POLIGONOS:
+        raise ErrorDeMapa("la zona tiene demasiados objetos; elige una zona más pequeña")
+    return objetos
 
 
-def obtener_vegetacion(config: ConfigMapa) -> list[dict]:
+def _obtener_capa(config: ConfigMapa, capa: str, que: str) -> list[dict]:
+    """Objetos de una capa WFS dentro del rectángulo de la zona (con caché en disco)."""
     oeste, sur, este, norte = limites_zona(config)
     consulta = {
         "service": "WFS",
         "version": "1.0.0",
         "request": "GetFeature",
-        "typeName": CAPA_VEGETACION,
+        "typeName": capa,
         "outputFormat": "application/json",
         "maxFeatures": MAX_POLIGONOS + 1,
         "bbox": f"{oeste:.6f},{sur:.6f},{este:.6f},{norte:.6f}",
     }
     url = f"{URL_WFS}?{urllib.parse.urlencode(consulta, safe=':,')}"
-    nombre = f"vegetacion_{_huella(consulta)}.json"
-    return _con_cache(directorio_cache(config), nombre, url, _decodificar_vegetacion)
+    prefijo = capa.split(":")[-1].lower()
+    nombre = f"{prefijo}_{_huella(consulta)}.json"
+    return _con_cache(
+        directorio_cache(config), nombre, url, lambda crudo: _decodificar_objetos(crudo, que)
+    )
+
+
+def obtener_vegetacion(config: ConfigMapa) -> list[dict]:
+    return _obtener_capa(config, CAPA_VEGETACION, "polígonos de vegetación")
+
+
+def obtener_localidades(config: ConfigMapa) -> list[dict]:
+    return _obtener_capa(config, CAPA_LOCALIDADES, "localidades")
+
+
+def obtener_caminos(config: ConfigMapa) -> list[dict]:
+    return [
+        objeto
+        for capa in CAPAS_VIALES
+        for objeto in _obtener_capa(config, capa, "caminos")
+    ]
+
+
+def obtener_corrientes(config: ConfigMapa) -> list[dict]:
+    return _obtener_capa(config, CAPA_CORRIENTES, "corrientes de agua")
 
 
 def _normalizar(texto: str) -> str:
@@ -254,6 +286,53 @@ def _rasterizar(poligonos: list[dict], limites: tuple[float, ...], filas: int, c
     return nombres, clase
 
 
+def _partes(geometria: dict | None, tipo: str) -> list:
+    """Partes de una geometría ``Multi``/simple del ``tipo`` pedido (Polygon o LineString)."""
+    if not geometria:
+        return []
+    if geometria["type"] == tipo:
+        return [geometria["coordinates"]]
+    if geometria["type"] == "Multi" + tipo:
+        return list(geometria["coordinates"])
+    return []
+
+
+def _a_pixeles(puntos, limites, ancho: int, alto: int):
+    oeste, sur, este, norte = limites
+    return [((x - oeste) / (este - oeste) * ancho, (norte - y) / (norte - sur) * alto)
+            for x, y, *_ in puntos]  # fmt: skip
+
+
+def _rasterizar_lineas(
+    objetos: list[dict], limites: tuple[float, ...], filas: int, columnas: int
+) -> np.ndarray:
+    """Celdas por las que pasa alguna línea."""
+    imagen = Image.new("1", (columnas, filas), 0)
+    dibujo = ImageDraw.Draw(imagen)
+    for objeto in objetos:
+        for linea in _partes(objeto.get("geometry"), "LineString"):
+            if len(linea) >= 2:
+                dibujo.line(_a_pixeles(linea, limites, columnas, filas), fill=1, width=1)
+    return np.array(imagen, dtype=bool)
+
+
+def _rasterizar_localidades(
+    objetos: list[dict], limites: tuple[float, ...], filas: int, columnas: int
+) -> np.ndarray:
+    """Celdas cubiertas por una localidad (al menos ``FRACCION_LOCALIDAD`` de la celda)."""
+    alto, ancho = filas * SUPERMUESTREO, columnas * SUPERMUESTREO
+    mascara = Image.new("1", (ancho, alto), 0)
+    dibujo = ImageDraw.Draw(mascara)
+    for objeto in objetos:
+        for anillos in _partes(objeto.get("geometry"), "Polygon"):
+            dibujo.polygon(_a_pixeles(anillos[0], limites, ancho, alto), fill=1)
+            for hueco in anillos[1:]:
+                dibujo.polygon(_a_pixeles(hueco, limites, ancho, alto), fill=0)
+    fino = np.asarray(mascara, dtype=bool)
+    fraccion = fino.reshape(filas, SUPERMUESTREO, columnas, SUPERMUESTREO).mean(axis=(1, 3))
+    return fraccion >= FRACCION_LOCALIDAD
+
+
 def _rellenar_vacios(clase: np.ndarray) -> np.ndarray:
     """Da a las celdas sin polígono la clase de su vecina más cercana."""
     clase = clase.copy()
@@ -319,10 +398,24 @@ def construir_mapa_inegi(config: ConfigMapa) -> Mapa:
     vegetacion = tipo[clase]
     densidad = densidad_clase[clase]
 
+    limites = limites_zona(config)
+    filas, columnas = vegetacion.shape
+    corrientes = [
+        c for c in obtener_corrientes(config)
+        if c["properties"].get("TIPO") in CORRIENTES_COMO_AGUA
+    ]  # fmt: skip
+    rio = _rasterizar_lineas(corrientes, limites, filas, columnas)
+    localidad = _rasterizar_localidades(obtener_localidades(config), limites, filas, columnas)
+    nuevas = localidad & (vegetacion != cat.AGUA)
+    vegetacion[nuevas] = cat.POBLADO
+    densidad[nuevas] = cat.NORMAL  # las localidades no traen densidad
+    vegetacion[rio] = cat.AGUA
+
     zona = np.zeros(vegetacion.shape, dtype=np.int8)
     zona[vegetacion == cat.AGRICULTURA] = cat.Z_CULTIVO
     zona[vegetacion == cat.POBLADO] = cat.Z_POBLADO
-    caminos = np.zeros(vegetacion.shape, dtype=bool)
+    caminos = _rasterizar_lineas(obtener_caminos(config), limites, filas, columnas)
+    caminos[vegetacion == cat.AGUA] = False  # un camino sobre un río o lago es un puente
 
     return Mapa(
         vegetacion=vegetacion,

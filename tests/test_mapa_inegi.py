@@ -68,15 +68,72 @@ def _respuestas(zona: ConfigMapa, *, poblado: bool = True, vegetacion: bool = Tr
     return _tiff(elevacion), json.dumps({"features": poligonos if vegetacion else []}).encode()
 
 
+def _coleccion(objetos: list[dict]) -> bytes:
+    return json.dumps({"features": objetos}).encode()
+
+
+def _linea(puntos, **propiedades) -> dict:
+    return {
+        "type": "Feature",
+        "properties": propiedades,
+        "geometry": {"type": "MultiLineString", "coordinates": [puntos]},
+    }
+
+
+def _otras_capas(zona: ConfigMapa) -> dict[str, bytes]:
+    """Un camino horizontal, un río perenne vertical, uno intermitente y una localidad."""
+    oeste, sur, este, norte = limites_zona(zona)
+    ancho, alto = este - oeste, norte - sur
+    lejos = oeste + 0.1 * ancho
+    caja = [[
+        [oeste + 0.1 * ancho, sur + 0.1 * alto], [oeste + 0.3 * ancho, sur + 0.1 * alto],
+        [oeste + 0.3 * ancho, sur + 0.3 * alto], [oeste + 0.1 * ancho, sur + 0.3 * alto],
+        [oeste + 0.1 * ancho, sur + 0.1 * alto],
+    ]]  # fmt: skip
+    return {
+        "red_vial": _coleccion(
+            [_linea([[oeste, sur + 0.6 * alto], [este, sur + 0.6 * alto]], TIPO_VIAL="Carretera")]
+        ),
+        "caminos": _coleccion([]),
+        "corriente": _coleccion([
+            _linea([[oeste + 0.5 * ancho, sur], [oeste + 0.5 * ancho, norte]], TIPO="PERENNE"),
+            _linea([[lejos, sur], [lejos, norte]], TIPO="INTERMITENTE"),
+        ]),  # fmt: skip
+        "Localidades": _coleccion(
+            [{"type": "Feature", "properties": {},
+              "geometry": {"type": "MultiPolygon", "coordinates": [caja]}}]
+        ),  # fmt: skip
+    }
+
+
+def _servidor(tiff: bytes, texto: bytes, otras: dict[str, bytes] | None = None):
+    """Responde como INEGI según la capa pedida; las no indicadas vienen vacías."""
+    otras = otras or {}
+
+    def responder(url: str) -> bytes:
+        if "wcs" in url:
+            return tiff
+        if "union_d_polygon" in url:
+            return texto
+        for nombre, cuerpo in otras.items():
+            if f"Sitio_Inegi:{nombre}" in url:
+                return cuerpo
+        return _coleccion([])
+
+    return responder
+
+
 @pytest.fixture
 def red(monkeypatch, zona):
     """Sustituye la consulta a INEGI y cuenta cuántas veces se usó."""
     tiff, texto = _respuestas(zona)
     llamadas = []
 
+    servidor = _servidor(tiff, texto, _otras_capas(zona))
+
     def falsa(url: str) -> bytes:
         llamadas.append(url)
-        return tiff if "wcs" in url else texto
+        return servidor(url)
 
     monkeypatch.setattr(mapa_inegi, "_pedir", falsa)
     return llamadas
@@ -87,20 +144,49 @@ def test_construye_el_mapa_con_elevacion_y_clases(zona, red):
     assert mapa.origen == "inegi" and mapa.forma == (40, 40)
     assert mapa.elevacion[:, 0].mean() < mapa.elevacion[:, -1].mean()  # sube hacia el este
     assert 600 <= mapa.elevacion.min() and mapa.elevacion.max() <= 1400
-    assert (mapa.vegetacion[:, :10] == cat.PINO_ENCINO).all()
+    assert (mapa.vegetacion[:25, :10] == cat.PINO_ENCINO).all()  # arriba de la localidad
     assert (mapa.vegetacion[:, 30:] == cat.AGRICULTURA).sum() > 0
     assert (mapa.vegetacion == cat.POBLADO).sum() > 0
-    assert len(mapa.poblados) == 1
+    assert len(mapa.poblados) == 2  # el de la vegetación y la localidad
     assert (mapa.zona_valor[mapa.vegetacion == cat.POBLADO] == cat.Z_POBLADO).all()
     assert mapa.prob_ignicion.sum() == pytest.approx(1.0)
     assert mapa.prob_ignicion[mapa.vegetacion == cat.POBLADO].sum() == 0
 
 
+def test_caminos_rios_y_localidades_entran_al_mapa(zona, red):
+    mapa = construir_mapa(zona)
+    # el camino cruza la zona, salvo donde pasa el río (ahí hay un puente)
+    fila = int(np.nonzero(mapa.caminos.sum(axis=1) > 20)[0][0])
+    assert mapa.caminos[fila].sum() >= 38
+    assert not mapa.caminos[mapa.vegetacion == cat.AGUA].any()
+    # solo el río perenne es agua: una columna entera; el intermitente no se pinta
+    agua = mapa.vegetacion == cat.AGUA
+    assert agua.sum(axis=0).max() == 40 and (agua.sum(axis=0) > 0).sum() <= 2
+    assert (mapa.zona_valor[agua] == cat.SIN_ZONA).all()
+    # la localidad (esquina suroeste) es poblado aunque la vegetación sea de coníferas
+    assert (mapa.vegetacion[-12:-4, 4:12] == cat.POBLADO).all()
+    assert len(mapa.poblados) == 2
+    assert mapa.prob_ignicion.sum() == pytest.approx(1.0)
+    assert mapa.prob_ignicion[agua | (mapa.vegetacion == cat.POBLADO)].sum() == 0
+
+
+def test_una_capa_fallida_se_explica(monkeypatch, zona):
+    tiff, texto = _respuestas(zona)
+    base = _servidor(tiff, texto)
+
+    def servidor(url: str) -> bytes:
+        return b"<error/>" if "Localidades" in url else base(url)
+
+    monkeypatch.setattr(mapa_inegi, "_pedir", servidor)
+    with pytest.raises(ErrorDeMapa, match="localidades"):
+        construir_mapa(zona)
+
+
 def test_la_segunda_vez_usa_la_cache(zona, red):
     primero = construir_mapa(zona)
-    assert len(red) == 2  # una consulta de elevación y una de vegetación
+    assert len(red) == 6  # elevación, vegetación, localidades, dos de caminos y corrientes
     segundo = construir_mapa(zona)
-    assert len(red) == 2
+    assert len(red) == 6
     assert np.array_equal(primero.vegetacion, segundo.vegetacion)
     assert np.array_equal(primero.elevacion, segundo.elevacion)
 
@@ -122,7 +208,7 @@ def test_elevacion_con_celdas_sin_dato_falla(monkeypatch, zona):
 
 def test_zona_sin_poligonos_dice_que_no_hay_datos(monkeypatch, zona):
     tiff, texto = _respuestas(zona, vegetacion=False)
-    monkeypatch.setattr(mapa_inegi, "_pedir", lambda url: tiff if "wcs" in url else texto)
+    monkeypatch.setattr(mapa_inegi, "_pedir", _servidor(tiff, texto))
     with pytest.raises(ErrorDeMapa, match="no tiene datos"):
         construir_mapa(zona)
 
@@ -164,7 +250,7 @@ def test_clase_desconocida_se_trata_como_pastizal_y_se_avisa(monkeypatch, zona):
     assert mapa_inegi.clasificar("ALGO NUEVO") == (cat.PASTIZAL, cat.NORMAL, False)
     tiff, texto = _respuestas(zona)
     texto = texto.replace(b"BOSQUE DE CONIFERAS", b"ALGO NUEVO")
-    monkeypatch.setattr(mapa_inegi, "_pedir", lambda url: tiff if "wcs" in url else texto)
+    monkeypatch.setattr(mapa_inegi, "_pedir", _servidor(tiff, texto))
     with pytest.warns(UserWarning, match="ALGO NUEVO"):
         mapa = construir_mapa(zona)
     assert (mapa.vegetacion[:, :10] == cat.PASTIZAL).all()
@@ -189,7 +275,7 @@ def test_las_zonas_de_ejemplo_son_validas():
 
 def test_una_corrida_funciona_aunque_la_zona_no_tenga_poblados(monkeypatch, zona):
     tiff, texto = _respuestas(zona, poblado=False)
-    monkeypatch.setattr(mapa_inegi, "_pedir", lambda url: tiff if "wcs" in url else texto)
+    monkeypatch.setattr(mapa_inegi, "_pedir", _servidor(tiff, texto))
     config = Config(
         mapa=zona,
         ag=ConfigAG(poblacion=8, generaciones=2),

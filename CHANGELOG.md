@@ -17,6 +17,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Mapa de una zona de Chiapas con datos de INEGI (`mapa.tipo: inegi`): elevación y vegetación
   por rectángulo, con caché local, y selección de la zona en la app. Ejemplo en
   `configs/inegi.yaml`.
+- El mapa de INEGI incluye localidades (poblados), red vial y caminos, y corrientes perennes de
+  agua (ADR 016).
 - Registro de fuentes de mapa, módulo de capas derivadas (`dominio/capas.py`) y campo
   `Mapa.origen` como base para usar datos reales.
 - Guía de estudio: diez módulos, ruta para rehacer el proyecto y preguntas de defensa.

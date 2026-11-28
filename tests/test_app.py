@@ -60,11 +60,13 @@ def test_una_configuracion_invalida_se_explica():
 def test_la_app_corre_con_una_zona_de_inegi(monkeypatch, tmp_path):
     """La zona de Chiapas se elige en la barra lateral; INEGI se simula sin red."""
     from kanan.dominio import mapa_inegi
-    from tests.test_mapa_inegi import _respuestas
+    from tests.test_mapa_inegi import _respuestas, _servidor
 
     zona = mapa_inegi.ConfigMapa(tipo="inegi", cache=str(tmp_path))
     tiff, texto = _respuestas(zona)
-    monkeypatch.setattr(mapa_inegi, "_pedir", lambda url: tiff if "wcs" in url else texto)
+    monkeypatch.setattr(mapa_inegi, "_pedir", _servidor(tiff, texto))
+    # la app arma su propia configuración: sin esto escribiría en la caché real del usuario
+    monkeypatch.setattr(mapa_inegi, "directorio_cache", lambda config: tmp_path)
 
     app = AppTest.from_file(APP, default_timeout=120).run()
     app.radio(key="fuente_mapa").set_value("INEGI (Chiapas)").run()

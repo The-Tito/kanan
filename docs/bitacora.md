@@ -197,3 +197,8 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
 - Los poblados salen de las clases de asentamientos de INEGI; una zona sin poblados se corre
   sin el método de referencia "alrededor de poblados".
 - La app actual permite elegir la fuente y la zona. Faltan caminos y ríos (fase 3).
+
+## 2026-11-28 · Caminos, ríos y localidades de INEGI (`feature/inegi-roads-rivers`)
+
+- El mapa de INEGI suma localidades, red vial y caminos, y corrientes perennes (ADR 016).
+- Las ocho zonas de ejemplo ya traen caminos y poblados; la prueba sin red cubre las tres capas.

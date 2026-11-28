@@ -48,3 +48,17 @@ con datos de INEGI, sin tocar el simulador ni el algoritmo genético.
   respuestas inválidas, los fallos de red, la zona sin datos y la asignación de clases.
 - Una corrida completa y la app funcionan con una zona sin poblados.
 - Opcional en línea: `KANAN_PRUEBAS_RED=1 pytest tests/test_mapa_inegi.py`.
+
+## Fase 3: caminos, ríos y localidades
+
+1. `mapa_inegi.py`: consulta de `Localidades`, `red_vial`, `caminos` y `corriente_de_agua_250k`
+   con la misma caché; rasterización de líneas y de localidades (ADR 016).
+2. Las localidades suman poblados, las corrientes perennes son agua y los caminos no cruzan el
+   agua.
+3. Notas del reporte y de la app actualizadas.
+
+## Pruebas de la fase 3
+
+- Sin red: camino que cruza el mapa, río perenne que se pinta e intermitente que no, localidad
+  sobre coníferas, ignición nula en agua y poblados, y capa ilegible que se explica.
+- Las ocho zonas de ejemplo se construyen en línea en 2 a 6 s y todas tienen caminos y poblados.

@@ -44,7 +44,7 @@ distintas de Chiapas sin que el usuario descargue ni procese archivos.
 - Los servicios de INEGI son públicos pero no están documentados para este uso; pueden cambiar
   de dirección o de capa. Por eso las direcciones son constantes en un solo módulo y hay una
   prueba en línea opcional (`KANAN_PRUEBAS_RED=1`).
-- La capa de vegetación no trae caminos ni ríos: por ahora el mapa de INEGI no tiene caminos y
-  el agua son solo los cuerpos de agua. Una zona puede no tener poblados; entonces el método de
-  referencia "alrededor de poblados" se omite de la comparación.
+- La capa de vegetación no trae caminos ni ríos; se agregan en el ADR 016.
+  Si una zona no tiene poblados, el método de referencia "alrededor de poblados" se omite de la
+  comparación.
 - Sigue en pie que los parámetros de vegetación del catálogo son supuestos (ADR 003).
