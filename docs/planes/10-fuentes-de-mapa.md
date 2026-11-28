@@ -62,3 +62,19 @@ con datos de INEGI, sin tocar el simulador ni el algoritmo genético.
 - Sin red: camino que cruza el mapa, río perenne que se pinta e intermitente que no, localidad
   sobre coníferas, ignición nula en agua y poblados, y capa ilegible que se explica.
 - Las ocho zonas de ejemplo se construyen en línea en 2 a 6 s y todas tienen caminos y poblados.
+
+## Fase 4: selector de zona en el mapa
+
+1. `interfaz/mapa_web/`: componente de Streamlit con Leaflet incluido en el repositorio y
+   mosaicos de OpenStreetMap (ADR 017).
+2. `interfaz/selector_zona.py`: valida la elección y acerca la zona al estado si se sale.
+3. App: sección "Elegir la zona en el mapa" cuando la fuente es INEGI; la elección actualiza
+   zona, longitud y latitud de la barra lateral, y los campos mueven el rectángulo.
+4. `package-data` para que el instalado incluya los archivos del mapa.
+
+## Pruebas de la fase 4
+
+- Lógica de Python: ajuste al estado (incluidos bordes y redondeo), validación de la elección y
+  presencia de los archivos del componente.
+- A mano, con un navegador automatizado sobre la app: clic en el mapa y clic en una zona de
+  ejemplo actualizan la barra lateral sin avisos en el registro.

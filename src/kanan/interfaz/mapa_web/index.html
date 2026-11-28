@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<style>
+  html, body { margin: 0; padding: 0; font-family: "Source Sans Pro", sans-serif; }
+  #mapa { height: 420px; width: 100%; border-radius: 6px; border: 1px solid #c9ced6; }
+  #estado { font-size: 13px; color: #44505f; padding: 4px 2px; min-height: 18px; }
+  .nombre-zona { font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="mapa"></div>
+<div id="estado"></div>
+<script src="leaflet/leaflet.js"></script>
+<script>
+// Componente de Streamlit sin compilar: habla con la página con postMessage.
+// Entrada (args): lon, lat, medio_alto, medio_ancho (grados), limites [oeste, sur, este, norte]
+// y zonas [{nombre, lon, lat}]. Salida: {lon, lat, zona, n} cada vez que se elige una zona.
+const enviar = (tipo, datos) =>
+  window.parent.postMessage(Object.assign({isStreamlitMessage: true, type: tipo}, datos), "*");
+
+let mapa = null, rectangulo = null, marcador = null, args = null, cuenta = 0;
+
+function limitar(valor, minimo, maximo) { return Math.min(Math.max(valor, minimo), maximo); }
+
+// Mueve el centro para que el rectángulo completo quede dentro de Chiapas.
+function ajustar(lon, lat) {
+  const [oeste, sur, este, norte] = args.limites;
+  const alto = args.medio_alto;
+  const ancho = args.medio_ancho * Math.cos(args.lat * Math.PI / 180) / Math.cos(lat * Math.PI / 180);
+  return [limitar(lon, oeste + ancho, este - ancho), limitar(lat, sur + alto, norte - alto)];
+}
+
+function cajaDe(lon, lat) {
+  const alto = args.medio_alto;
+  const ancho = args.medio_ancho * Math.cos(args.lat * Math.PI / 180) / Math.cos(lat * Math.PI / 180);
+  return [[lat - alto, lon - ancho], [lat + alto, lon + ancho]];
+}
+
+function dibujar(lon, lat) {
+  const caja = cajaDe(lon, lat);
+  if (rectangulo) rectangulo.setBounds(caja);
+  else rectangulo = L.rectangle(caja, {color: "#c0392b", weight: 2, fillOpacity: 0.15}).addTo(mapa);
+  if (marcador) marcador.setLatLng([lat, lon]);
+  else marcador = L.circleMarker([lat, lon], {radius: 4, color: "#c0392b", fillOpacity: 1}).addTo(mapa);
+  document.getElementById("estado").textContent =
+    "Zona elegida: longitud " + lon.toFixed(4) + ", latitud " + lat.toFixed(4) +
+    ". Haz clic en el mapa para moverla.";
+}
+
+function elegir(lon, lat, zona) {
+  [lon, lat] = ajustar(lon, lat);
+  lon = Math.round(lon * 1e4) / 1e4;
+  lat = Math.round(lat * 1e4) / 1e4;
+  dibujar(lon, lat);
+  cuenta += 1;
+  enviar("streamlit:setComponentValue", {value: {lon: lon, lat: lat, zona: zona || null, n: cuenta}, dataType: "json"});
+}
+
+function crearMapa() {
+  const [oeste, sur, este, norte] = args.limites;
+  mapa = L.map("mapa", {maxBounds: [[sur - 1, oeste - 1], [norte + 1, este + 1]], minZoom: 6});
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 17,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+  }).addTo(mapa);
+  L.rectangle([[sur, oeste], [norte, este]], {color: "#2c7a3f", weight: 1, dashArray: "6 4", fill: false, interactive: false}).addTo(mapa);
+  for (const z of args.zonas) {
+    L.circleMarker([z.lat, z.lon], {radius: 5, color: "#1f4e79", fillColor: "#ffffff", fillOpacity: 1, weight: 2})
+      .bindTooltip(z.nombre, {className: "nombre-zona"})
+      .on("click", (e) => { L.DomEvent.stopPropagation(e); elegir(z.lon, z.lat, z.nombre); })
+      .addTo(mapa);
+  }
+  mapa.on("click", (e) => elegir(e.latlng.lng, e.latlng.lat, null));
+  mapa.fitBounds([[sur, oeste], [norte, este]]);
+}
+
+window.addEventListener("message", (evento) => {
+  if (!evento.data || evento.data.type !== "streamlit:render") return;
+  const nuevos = evento.data.args;
+  const primera = mapa === null;
+  args = nuevos;
+  if (primera) crearMapa();
+  dibujar(args.lon, args.lat);
+  enviar("streamlit:setFrameHeight", {height: 470});
+});
+
+enviar("streamlit:componentReady", {apiVersion: 1});
+</script>
+</body>
+</html>

@@ -32,6 +32,7 @@ from kanan.config import Config, ConfigMapa
 from kanan.dominio.fuentes import construir_mapa
 from kanan.dominio.mapa import ErrorDeMapa
 from kanan.dominio.mapa_inegi import ZONAS_CHIAPAS
+from kanan.interfaz.selector_zona import leer_eleccion, selector_zona
 from kanan.optimizacion.aptitud import AREA, COSTO, ETIQUETAS, OBJETIVOS
 from kanan.optimizacion.seleccion import MENOR_AREA, NOMBRES
 from kanan.salidas import estilo, graficas, mapas, tablas
@@ -88,9 +89,12 @@ def barra_lateral() -> tuple[Config, bool]:
             if fuente == "inegi":
                 zona = st.selectbox("Zona de Chiapas", [*ZONAS_CHIAPAS, OTRA_ZONA], key="zona")
                 lon0, lat0 = ZONAS_CHIAPAS.get(zona, (base.mapa.longitud, base.mapa.latitud))
-                longitud = st.number_input("Longitud (centro)", -94.14, -90.37, lon0, 0.01,
+                # El valor inicial va en el estado y no en ``value``: el mapa también lo cambia.
+                st.session_state.setdefault(f"longitud-{zona}", lon0)
+                st.session_state.setdefault(f"latitud-{zona}", lat0)
+                longitud = st.number_input("Longitud (centro)", -94.14, -90.37, step=0.01,
                                            format="%.4f", key=f"longitud-{zona}")  # fmt: skip
-                latitud = st.number_input("Latitud (centro)", 14.53, 17.98, lat0, 0.01,
+                latitud = st.number_input("Latitud (centro)", 14.53, 17.98, step=0.01,
                                           format="%.4f", key=f"latitud-{zona}")  # fmt: skip
                 st.caption("Datos de INEGI de una zona de 8 × 8 km; la primera consulta de "
                            "cada zona necesita internet.")  # fmt: skip
@@ -431,6 +435,37 @@ def pestana_datos(resultado: ResultadoCorrida) -> None:
     st.caption("Para el reporte HTML con animaciones: `kanan ejecutar --reporte`.")
 
 
+# --- Selector de zona en el mapa --------------------------------------------------------
+
+
+def elegir_zona_en_el_mapa() -> None:
+    """Pasa lo elegido en el mapa a la barra lateral (se ejecuta antes de dibujar la página)."""
+    eleccion = leer_eleccion(st.session_state.get("selector_zona"), Config().mapa)
+    if eleccion is None:
+        return
+    longitud, latitud, zona = eleccion
+    if zona not in ZONAS_CHIAPAS:
+        zona = OTRA_ZONA
+    else:
+        longitud, latitud = ZONAS_CHIAPAS[zona]
+    st.session_state["zona"] = zona
+    st.session_state[f"longitud-{zona}"] = longitud
+    st.session_state[f"latitud-{zona}"] = latitud
+
+
+def seccion_selector_de_zona(config: Config, abierta: bool) -> None:
+    """Mapa de Chiapas donde se elige con un clic el centro de la zona de estudio."""
+    if config.mapa.tipo != "inegi":
+        return
+    with st.expander("Elegir la zona en el mapa", expanded=abierta):
+        selector_zona(config.mapa, ZONAS_CHIAPAS, key="selector_zona",
+                      on_change=elegir_zona_en_el_mapa)  # fmt: skip
+        st.caption("El rectángulo rojo es la zona de estudio (8 × 8 km). Haz clic en el mapa "
+                   "o en una zona de ejemplo (círculos azules) para moverla; el contorno verde "
+                   "es el límite de Chiapas. El mapa de fondo es de OpenStreetMap y necesita "
+                   "internet.")  # fmt: skip
+
+
 # --- Página -----------------------------------------------------------------------------
 
 
@@ -455,6 +490,7 @@ def main() -> None:
     st.caption("Dónde construir brechas cortafuego, decidido por un algoritmo genético "
                "multiobjetivo. Prototipo de apoyo a la decisión: no es una recomendación "
                "operativa.")  # fmt: skip
+    seccion_selector_de_zona(config, abierta=resultado is None)
     if resultado is None:
         st.info("Ajusta los parámetros en la barra lateral y pulsa **Ejecutar**.")
         pestana_zona(config)
