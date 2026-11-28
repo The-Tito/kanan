@@ -13,8 +13,8 @@ import yaml
 
 from kanan.config import Config
 from kanan.dominio import catalogos as cat
+from kanan.dominio.fuentes import construir_mapa
 from kanan.dominio.mapa import Mapa
-from kanan.dominio.mapa_sintetico import construir_mapa
 from kanan.dominio.plan import GENES_POR_BRECHA, TrazadorBrechas
 from kanan.optimizacion.aptitud import AREA, OBJETIVOS, Evaluador
 from kanan.optimizacion.hipervolumen import hipervolumen_por_generacion

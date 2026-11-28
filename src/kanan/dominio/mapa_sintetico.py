@@ -11,6 +11,7 @@ import numpy as np
 
 from kanan.config import ConfigMapa
 from kanan.dominio import catalogos as cat
+from kanan.dominio.capas import distancia_a, probabilidad_ignicion
 from kanan.dominio.mapa import Mapa
 
 N_POBLADOS = 3
@@ -32,26 +33,6 @@ def _ruido_suave(rng: np.random.Generator, forma: tuple[int, int], escala: int) 
     d = base[f0 + 1][:, c0]
     e = base[f0 + 1][:, c0 + 1]
     return a * (1 - tf) * (1 - tc) + b * (1 - tf) * tc + d * tf * (1 - tc) + e * tf * tc
-
-
-def _distancia(mascara: np.ndarray) -> np.ndarray:
-    """Distancia en celdas (Chebyshev) a la celda marcada más cercana."""
-    dist = np.where(mascara, 0.0, np.inf)
-    for _ in range(max(mascara.shape)):
-        relleno = np.pad(dist, 1, constant_values=np.inf)
-        vecinos = np.min(
-            [
-                relleno[1 + df : 1 + df + dist.shape[0], 1 + dc : 1 + dc + dist.shape[1]]
-                for df in (-1, 0, 1)
-                for dc in (-1, 0, 1)
-            ],
-            axis=0,
-        )
-        nueva = np.minimum(dist, vecinos + 1)
-        if np.array_equal(nueva, dist):
-            break
-        dist = nueva
-    return dist
 
 
 def _linea(f0: int, c0: int, f1: int, c1: int) -> list[tuple[int, int]]:
@@ -91,7 +72,7 @@ def _ubicar_poblados(
     filas, cols = elevacion.shape
     margen = RADIO_CULTIVO + 2
     limite_bajo = np.quantile(elevacion, 0.45)
-    lejos_rio = _distancia(rio) > 3
+    lejos_rio = distancia_a(rio) > 3
     separacion = min(filas, cols) / 4
     centros: list[tuple[int, int]] = []
     for _ in range(5000):
@@ -180,13 +161,7 @@ def generar_mapa_sintetico(config: ConfigMapa) -> Mapa:
     zona[rio] = cat.SIN_ZONA
     caminos[rio] = False
 
-    # Ignición: casi todos los incendios son de origen humano, cerca de caminos y parcelas.
-    combustible = cat.tabla_vegetacion("combustible")[vegetacion]
-    actividad = caminos | (zona == cat.Z_CULTIVO)
-    riesgo = 0.15 + np.exp(-_distancia(actividad) / 3.0)
-    riesgo[~combustible] = 0.0
-    riesgo[vegetacion == cat.POBLADO] = 0.0
-    prob_ignicion = riesgo / riesgo.sum()
+    prob_ignicion = probabilidad_ignicion(vegetacion, caminos, zona)
 
     return Mapa(
         vegetacion=vegetacion,
@@ -198,10 +173,3 @@ def generar_mapa_sintetico(config: ConfigMapa) -> Mapa:
         tam_celda_m=config.tam_celda_m,
         poblados=tuple((f, c, RADIO_POBLADO) for f, c in centros),
     )
-
-
-def construir_mapa(config: ConfigMapa) -> Mapa:
-    """Punto único de construcción; aquí se agregará el mapa real de INEGI."""
-    if config.tipo == "sintetico":
-        return generar_mapa_sintetico(config)
-    raise ValueError(f"tipo de mapa no soportado: {config.tipo}")

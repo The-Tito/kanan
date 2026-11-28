@@ -4,8 +4,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Sin publicar]
 
+### Cambiado
+
+- `construir_mapa` se importa desde `kanan.dominio.fuentes` y despacha entre fuentes de mapa
+  registradas. El mapa sintético no cambia.
+
 ### Agregado
 
+- Registro de fuentes de mapa, módulo de capas derivadas (`dominio/capas.py`) y campo
+  `Mapa.origen` como base para usar datos reales.
 - Guía de estudio: diez módulos, ruta para rehacer el proyecto y preguntas de defensa.
 - Botón "Reproducir" en el simulador de incendios de la app, con tres velocidades.
 - Documento de justificación del stack tecnológico, con tres alternativas comparadas.

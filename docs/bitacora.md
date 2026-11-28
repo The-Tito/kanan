@@ -178,3 +178,12 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
 - Alexandridis et al. (2008): confirmados autores, título, revista, año y DOI. El volumen y
   las páginas que se habían citado de memoria (204(1), 191–201) no se pudieron confirmar y se
   retiraron.
+
+## 2026-11-28 · Fuentes de mapa (`feature/map-source-interface`)
+
+- `construir_mapa` pasa a `dominio/fuentes.py` y despacha por `ConfigMapa.tipo` entre las
+  fuentes registradas; hoy solo existe `sintetico`.
+- La distancia a celdas marcadas y la probabilidad de ignición salen del generador sintético a
+  `dominio/capas.py` para que otras fuentes apliquen la misma regla.
+- `Mapa` gana el campo `origen`. El mapa sintético quedó idéntico celda por celda (tres
+  semillas, dos formas). Decisión en el ADR 014 y plan en `docs/planes/10-fuentes-de-mapa.md`.

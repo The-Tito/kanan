@@ -12,6 +12,9 @@ from typing import Any
 
 import yaml
 
+TIPOS_DE_MAPA = ("sintetico",)
+"""Fuentes de mapa disponibles; cada una se construye en ``kanan.dominio.fuentes``."""
+
 
 @dataclass(frozen=True)
 class ConfigMapa:
@@ -104,8 +107,11 @@ class Config:
             raise ValueError("se requiere al menos un escenario de entrenamiento y de prueba")
         if e.viento_vel_min > e.viento_vel_max:
             raise ValueError("viento_vel_min no puede exceder viento_vel_max")
-        if self.mapa.tipo != "sintetico":
-            raise ValueError("el MVP solo incluye el mapa 'sintetico'")
+        if self.mapa.tipo not in TIPOS_DE_MAPA:
+            raise ValueError(
+                f"tipo de mapa no soportado: {self.mapa.tipo!r}; disponibles: "
+                f"{', '.join(TIPOS_DE_MAPA)}"
+            )
 
     def a_dict(self) -> dict[str, Any]:
         return asdict(self)

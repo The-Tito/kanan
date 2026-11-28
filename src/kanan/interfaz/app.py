@@ -29,7 +29,7 @@ from kanan.aplicacion.corrida import (
     nombre_kanan,
 )
 from kanan.config import Config
-from kanan.dominio.mapa_sintetico import construir_mapa
+from kanan.dominio.fuentes import construir_mapa
 from kanan.optimizacion.aptitud import AREA, COSTO, ETIQUETAS, OBJETIVOS
 from kanan.optimizacion.seleccion import MENOR_AREA, NOMBRES
 from kanan.salidas import estilo, graficas, mapas, tablas
