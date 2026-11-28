@@ -208,3 +208,5 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
 - La zona de estudio se elige con un clic sobre un mapa de Chiapas (Leaflet y OpenStreetMap);
   los campos de la barra lateral siguen disponibles (ADR 017).
 - Leaflet 1.9.4 va dentro del repositorio; sin dependencias nuevas de Python.
+- Botón "Borrar resultados" y aviso de resultados de otro mapa, para cambiar de zona sin
+  confundirse con la corrida anterior.

@@ -68,6 +68,12 @@ def a_csv(filas: list[tablas.Fila]) -> str:
     return salida.getvalue()
 
 
+def borrar_resultados() -> None:
+    """Olvida la corrida mostrada, para empezar de cero con otra zona o configuración."""
+    for clave in ("resultado", "cache", "plan", "plan_pendiente", "ultimo_clic", "seccion"):
+        st.session_state.pop(clave, None)
+
+
 # --- Barra lateral ----------------------------------------------------------------------
 
 
@@ -81,6 +87,9 @@ def barra_lateral() -> tuple[Config, bool]:
         pre = PREAJUSTES[nombre]
         n = list(PREAJUSTES).index(nombre)  # cambia las claves para reiniciar los campos
         pulsado = st.button("Ejecutar", type="primary", width="stretch", key="ejecutar")
+        if "resultado" in st.session_state:
+            st.button("Borrar resultados", width="stretch", key="borrar",
+                      on_click=borrar_resultados)  # fmt: skip
 
         with st.expander("Mapa", expanded=True):
             fuente = FUENTES_MAPA[st.radio("Fuente del mapa", list(FUENTES_MAPA),
@@ -496,6 +505,10 @@ def main() -> None:
         pestana_zona(config)
         return
 
+    if resultado.sistema.config.mapa != config.mapa:
+        st.warning("Estos resultados son de otro mapa que el elegido ahora en la barra lateral. "
+                   "Pulsa **Ejecutar** para calcular con el nuevo o **Borrar resultados** para "
+                   "limpiar la pantalla.")  # fmt: skip
     # Un selector con estado en lugar de st.tabs: la sección sobrevive a cada recarga (un
     # clic en la gráfica recarga la página) y solo se dibuja la que está a la vista.
     secciones = {

@@ -48,6 +48,15 @@ def test_la_app_corre_y_deja_explorar_un_plan():
     barra = next(s for s in app.slider if s.key.startswith("paso-"))
     assert barra.value == barra.max
 
+    # Con otro mapa elegido, los resultados viejos se avisan y se pueden borrar.
+    assert not app.warning
+    app.number_input(key="semilla_mapa").set_value(8).run()
+    assert any("otro mapa" in w.value for w in app.warning)
+    app.button(key="borrar").click().run()
+    assert not app.exception and not app.warning
+    assert "Ejecutar" in app.info[0].value
+    assert not any(b.key == "borrar" for b in app.button)
+
 
 def test_una_configuracion_invalida_se_explica():
     app = AppTest.from_file(APP, default_timeout=120).run()

@@ -17,6 +17,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Mapa de una zona de Chiapas con datos de INEGI (`mapa.tipo: inegi`): elevación y vegetación
   por rectángulo, con caché local, y selección de la zona en la app. Ejemplo en
   `configs/inegi.yaml`.
+- Botón "Borrar resultados" y aviso cuando los resultados mostrados son de otro mapa que el
+  elegido en la barra lateral.
 - Selector de zona en un mapa de Chiapas (Leaflet y OpenStreetMap) en la app: un clic elige el
   centro de la zona de estudio (ADR 017).
 - El mapa de INEGI incluye localidades (poblados), red vial y caminos, y corrientes perennes de
