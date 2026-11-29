@@ -78,3 +78,19 @@ con datos de INEGI, sin tocar el simulador ni el algoritmo genético.
   presencia de los archivos del componente.
 - A mano, con un navegador automatizado sobre la app: clic en el mapa y clic en una zona de
   ejemplo actualizan la barra lateral sin avisos en el registro.
+
+## Fase 5: valor del mapa de INEGI
+
+1. Zona núcleo con los polígonos de CONANP, guardados en el paquete; script de una sola vez para
+   regenerarlos (ADR 019).
+2. Densidad en tres niveles; aviso de zona sin valor en la app y el reporte.
+3. La Sepultura como zona de ejemplo; relleno de huecos de elevación.
+4. Se suma a la infraestructura de la fase anterior (ADR 018): una celda toma la zona de mayor
+   peso.
+
+## Pruebas de la fase 5
+
+- Sin red: núcleo en la zona de La Sepultura (entre 25 y 50 % de celdas), agua y poblado que
+  pesan más, polígonos dentro de Chiapas, aviso con y sin valor, densidad por clase y relleno de
+  una columna de elevación sin dato.
+- En línea: las nueve zonas de ejemplo se construyen en 4 a 7 s.

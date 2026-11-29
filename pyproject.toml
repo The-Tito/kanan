@@ -29,6 +29,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "kanan.interfaz" = ["mapa_web/*.html", "mapa_web/leaflet/**/*"]
+"kanan.dominio" = ["datos/*.geojson"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

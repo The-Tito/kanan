@@ -219,3 +219,11 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
   13, Altos 8, Selva Lacandona 1, Costa 6, Soconusco 15 y Norte 1.
 - Responde a una observación de la revisión de `feature/inegi-map-evaluation`; la zona núcleo
   (áreas naturales protegidas) queda pendiente.
+
+## 2026-11-28 · Zonas núcleo y valor del mapa de INEGI (`feature/inegi-value-zones`)
+
+- Zona núcleo con los polígonos de CONANP (26 en las reservas de Chiapas), densidad en tres
+  niveles, aviso de zona casi sin valor y La Sepultura como zona de ejemplo (ADR 019).
+- La zona de La Sepultura queda con 36 % de celdas de zona núcleo; Selva Lacandona y Norte
+  siguen sin valor (sus reservas no tienen zona núcleo publicada) y muestran el aviso.
+- Se rellenan los huecos de elevación del borde de los mosaicos del CEM.

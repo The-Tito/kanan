@@ -23,3 +23,4 @@ consecuencias. Una decisión no se edita para cambiarla: se agrega otra que la r
 | [016](016-caminos-rios-y-localidades-de-inegi.md) | Caminos, ríos y localidades del mapa de INEGI | Aceptada |
 | [017](017-selector-de-zona-en-mapa.md) | Selector de zona sobre un mapa (Leaflet y OpenStreetMap) | Aceptada |
 | [018](018-infraestructura-de-inegi.md) | Infraestructura en el mapa de INEGI | Aceptada |
+| [019](019-zonas-nucleo-de-conanp.md) | Zonas núcleo de CONANP, densidad en tres niveles y aviso de zona sin valor | Aceptada |

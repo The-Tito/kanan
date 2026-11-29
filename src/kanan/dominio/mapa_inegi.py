@@ -13,7 +13,11 @@ red y sin que cambie. Los poblados salen de las localidades y de las clases "ase
 humanos" y "zona urbana" de la vegetación; el agua, de los cuerpos de agua y de las corrientes
 perennes; los caminos, de la red vial y los caminos de terracería; la infraestructura, de los
 servicios públicos (escuelas, centros de salud, instalaciones de gobierno, de comunicación y
-de agua), las gasolineras y los establecimientos de agua y energía.
+de agua), las gasolineras y los establecimientos de agua y energía; la zona núcleo, de los
+polígonos de CONANP (INEGI publica las áreas protegidas solo como puntos y no sirven para
+delimitar una zona; los polígonos van en el paquete, en ``datos/zonas_nucleo_chiapas.geojson``).
+Cada celda tiene una sola zona de valor y gana la de mayor peso: poblado, infraestructura, zona
+núcleo y cultivo.
 """
 
 from __future__ import annotations
@@ -28,6 +32,7 @@ import urllib.request
 import warnings
 from collections import deque
 from collections.abc import Callable
+from functools import lru_cache
 from hashlib import sha1
 from pathlib import Path
 from typing import TypeVar
@@ -68,15 +73,21 @@ SERVICIOS_INFRAESTRUCTURA = (
 cementerios, camellones e instalaciones deportivas."""
 CAPAS_INFRAESTRUCTURA = ("Sitio_Inegi:Estaciones_de_servicio", "Sitio_Inegi:denue_EnergiaElectrica")
 """Capas que cuentan completas: gasolineras y gaseras, y establecimientos de agua y energía."""
+ZONAS_NUCLEO = Path(__file__).parent / "datos" / "zonas_nucleo_chiapas.geojson"
+FRACCION_NUCLEO = 0.5
+"""Parte mínima de una celda dentro de una zona núcleo para contarla como tal."""
 FRACCION_LOCALIDAD = 0.2
 """Parte mínima de una celda cubierta por una localidad para contarla como poblado."""
 SUPERMUESTREO = 8
 """Subceldas por lado al dibujar los polígonos, para decidir cada celda por mayoría."""
 ELEVACION_VALIDA = (-100.0, 5000.0)
 """Metros; fuera de este rango la respuesta trae celdas sin dato."""
+MAX_SIN_DATO = 0.05
+"""Parte máxima de celdas sin dato de elevación que se rellena; más allá se rechaza la zona."""
 INTENTOS = 3
 
 ZONAS_CHIAPAS: dict[str, tuple[float, float]] = {
+    "La Sepultura (zona núcleo Tres Picos)": (-93.71, 16.29),
     "Sierra Madre (límite de La Sepultura)": (-93.464, 16.236),
     "Frailesca (Villaflores)": (-93.27, 16.23),
     "Depresión Central (Chiapa de Corzo)": (-93.00, 16.65),
@@ -86,7 +97,9 @@ ZONAS_CHIAPAS: dict[str, tuple[float, float]] = {
     "Soconusco (Tapachula)": (-92.30, 15.10),
     "Norte (Palenque)": (-92.00, 17.45),
 }
-"""Zonas de ejemplo con datos de INEGI; el centro es (longitud, latitud)."""
+"""Zonas de ejemplo con datos de INEGI; el centro es (longitud, latitud). La de La Sepultura
+se eligió para que la mayor parte posible de la zona caiga dentro de la zona núcleo Tres Picos
+(las pruebas lo comprueban con los polígonos de CONANP)."""
 
 T = TypeVar("T")
 
@@ -146,8 +159,29 @@ def _decodificar_elevacion(crudo: bytes) -> np.ndarray:
         raise ErrorDeMapa(f"INEGI no devolvió una imagen de elevación: {detalle}")
     imagen = np.array(Image.open(io.BytesIO(crudo)), dtype=np.float64)
     bajo, alto = ELEVACION_VALIDA
-    if imagen.ndim != 2 or (imagen < bajo).any() or (imagen > alto).any():
-        raise ErrorDeMapa("la zona tiene celdas sin dato de elevación; prueba con otro centro")
+    if imagen.ndim != 2:
+        raise ErrorDeMapa("INEGI no devolvió una imagen de elevación de una sola banda")
+    sin_dato = (imagen < bajo) | (imagen > alto)  # el servicio marca los huecos con 32767
+    if sin_dato.mean() > MAX_SIN_DATO:
+        raise ErrorDeMapa("la zona tiene muchas celdas sin dato de elevación; prueba otro centro")
+    if sin_dato.any():  # el borde de un mosaico puede venir vacío: se rellena con lo más cercano
+        imagen[sin_dato] = np.nan
+        imagen = _rellenar_con_vecinas(imagen)
+    return imagen
+
+
+def _rellenar_con_vecinas(imagen: np.ndarray) -> np.ndarray:
+    """Cambia cada ``nan`` por el promedio de sus vecinas con dato, hasta que no queden."""
+    imagen = imagen.copy()
+    while np.isnan(imagen).any():
+        relleno = np.pad(imagen, 1, constant_values=np.nan)
+        vecinas = np.stack([relleno[:-2, 1:-1], relleno[2:, 1:-1],
+                            relleno[1:-1, :-2], relleno[1:-1, 2:]])  # fmt: skip
+        con_dato = ~np.isnan(vecinas)
+        suma = np.where(con_dato, vecinas, 0.0).sum(axis=0)
+        cuenta = con_dato.sum(axis=0)
+        nuevas = np.isnan(imagen) & (cuenta > 0)
+        imagen[nuevas] = suma[nuevas] / cuenta[nuevas]
     return imagen
 
 
@@ -247,6 +281,17 @@ def obtener_infraestructura(config: ConfigMapa) -> list[dict]:
     ]
 
 
+@lru_cache(maxsize=1)
+def zonas_nucleo() -> tuple[dict, ...]:
+    """Polígonos de las zonas núcleo de CONANP que tocan Chiapas (datos del paquete)."""
+    try:
+        return tuple(json.loads(ZONAS_NUCLEO.read_text(encoding="utf-8"))["features"])
+    except (OSError, ValueError, KeyError) as error:
+        raise ErrorDeMapa(
+            f"no se pudieron leer las zonas núcleo ({ZONAS_NUCLEO}): {error}"
+        ) from error
+
+
 def _normalizar(texto: str) -> str:
     sin_acentos = unicodedata.normalize("NFD", texto)
     return "".join(c for c in sin_acentos if unicodedata.category(c) != "Mn").upper()
@@ -256,9 +301,11 @@ def clasificar(nombre: str) -> tuple[int, int, bool]:
     """(vegetación, densidad, conocida) del catálogo de Kanan para una clase de INEGI.
 
     Es una asignación aproximada: el catálogo tiene siete tipos y INEGI distingue muchos más.
-    Lo "secundario" (vegetación que ya fue perturbada) se toma como densidad rala y la
-    vegetación leñosa primaria como densa. Si el nombre no se reconoce se trata como pastizal
-    y se avisa.
+    Los tres niveles de densidad se reparten así: la vegetación leñosa primaria es densa, la
+    "secundaria" (ya perturbada, pero con leña) es normal, y el pastizal, la vegetación
+    inducida y la agricultura son ralos. INEGI no distingue si lo secundario es arbóreo,
+    arbustivo o herbáceo, así que no hay más matices. Si el nombre no se reconoce se trata
+    como pastizal y se avisa.
     """
     n = _normalizar(nombre)
     if "CUERPO DE AGUA" in n or n.startswith("AGUA"):
@@ -270,7 +317,7 @@ def clasificar(nombre: str) -> tuple[int, int, bool]:
     if any(k in n for k in ("PASTIZAL", "INDUCIDA", "HALOFILA", "HIDROFILA", "TULAR", "POPAL")):
         return cat.PASTIZAL, cat.RALA, True
     secundaria = "SECUNDARI" in n
-    densidad = cat.RALA if secundaria else cat.DENSA
+    densidad = cat.NORMAL if secundaria else cat.DENSA
     if "MESOFILO" in n or "PERENNIFOLIA" in n:
         return cat.MESOFILO, densidad, True
     if any(k in n for k in ("BOSQUE", "CONIFERAS", "ENCINO", "PINO", "OYAMEL")):
@@ -351,10 +398,10 @@ def _rasterizar_lineas(
     return np.array(imagen, dtype=bool)
 
 
-def _rasterizar_localidades(
-    objetos: list[dict], limites: tuple[float, ...], filas: int, columnas: int
+def _rasterizar_poligonos(
+    objetos: list[dict], limites: tuple[float, ...], filas: int, columnas: int, fraccion: float
 ) -> np.ndarray:
-    """Celdas cubiertas por una localidad (al menos ``FRACCION_LOCALIDAD`` de la celda)."""
+    """Celdas cubiertas por algún polígono en al menos la ``fraccion`` de su superficie."""
     alto, ancho = filas * SUPERMUESTREO, columnas * SUPERMUESTREO
     mascara = Image.new("1", (ancho, alto), 0)
     dibujo = ImageDraw.Draw(mascara)
@@ -364,8 +411,8 @@ def _rasterizar_localidades(
             for hueco in anillos[1:]:
                 dibujo.polygon(_a_pixeles(hueco, limites, ancho, alto), fill=0)
     fino = np.asarray(mascara, dtype=bool)
-    fraccion = fino.reshape(filas, SUPERMUESTREO, columnas, SUPERMUESTREO).mean(axis=(1, 3))
-    return fraccion >= FRACCION_LOCALIDAD
+    cubierta = fino.reshape(filas, SUPERMUESTREO, columnas, SUPERMUESTREO).mean(axis=(1, 3))
+    return cubierta >= fraccion
 
 
 def _rasterizar_infraestructura(
@@ -466,7 +513,9 @@ def construir_mapa_inegi(config: ConfigMapa) -> Mapa:
         if c["properties"].get("TIPO") in CORRIENTES_COMO_AGUA
     ]  # fmt: skip
     rio = _rasterizar_lineas(corrientes, limites, filas, columnas)
-    localidad = _rasterizar_localidades(obtener_localidades(config), limites, filas, columnas)
+    localidad = _rasterizar_poligonos(
+        obtener_localidades(config), limites, filas, columnas, FRACCION_LOCALIDAD
+    )
     nuevas = localidad & (vegetacion != cat.AGUA)
     vegetacion[nuevas] = cat.POBLADO
     densidad[nuevas] = cat.NORMAL  # las localidades no traen densidad
@@ -476,9 +525,13 @@ def construir_mapa_inegi(config: ConfigMapa) -> Mapa:
         obtener_infraestructura(config), limites, filas, columnas
     )
 
-    # Cada regla pisa a la anterior: un poblado pesa más que la infraestructura que contiene.
+    nucleo = _rasterizar_poligonos(zonas_nucleo(), limites, filas, columnas, FRACCION_NUCLEO)
+
+    # Cada regla pisa a la anterior: de menor a mayor peso, una celda se queda con la zona de
+    # más valor que le toque.
     zona = np.zeros(vegetacion.shape, dtype=np.int8)
     zona[vegetacion == cat.AGRICULTURA] = cat.Z_CULTIVO
+    zona[nucleo] = cat.Z_NUCLEO
     zona[infraestructura] = cat.Z_INFRAESTRUCTURA
     zona[vegetacion == cat.POBLADO] = cat.Z_POBLADO
     zona[vegetacion == cat.AGUA] = cat.SIN_ZONA

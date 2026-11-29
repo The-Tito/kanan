@@ -29,6 +29,7 @@ from kanan.aplicacion.corrida import (
     nombre_kanan,
 )
 from kanan.config import Config, ConfigMapa
+from kanan.dominio.capas import aviso_poco_valor
 from kanan.dominio.fuentes import construir_mapa
 from kanan.dominio.mapa import ErrorDeMapa
 from kanan.dominio.mapa_inegi import ZONAS_CHIAPAS
@@ -410,6 +411,9 @@ def pestana_zona(config: Config) -> None:
         st.caption("El algoritmo trabaja sobre esta zona de Chiapas con datos de INEGI. Los "
                    "tipos de vegetación son una asignación aproximada a los del catálogo; los "
                    "ríos son solo las corrientes perennes de escala 1:250 000.")  # fmt: skip
+        aviso = aviso_poco_valor(mapa.zona_valor)
+        if aviso:
+            st.warning(aviso)
     else:
         st.caption("El algoritmo trabaja sobre este mapa sintético, con los rasgos de "
                    "La Sepultura.")  # fmt: skip
