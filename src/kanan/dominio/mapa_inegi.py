@@ -5,11 +5,15 @@ Consultas por rectángulo, sin descargar archivos completos:
 - Elevación: Continuo de Elevaciones Mexicano 3.0 a 30 m, por WCS (GeoTIFF).
 - Uso del suelo y vegetación: polígonos con su clase, por WFS (GeoJSON).
 - Localidades (polígonos), red vial y caminos (líneas) y corrientes de agua (líneas), por WFS.
+- Servicios del Marco Geoestadístico (puntos y áreas), estaciones de combustible y
+  establecimientos de agua y energía del DENUE (puntos), por WFS, para la infraestructura.
 
 Las respuestas se guardan en una carpeta de caché; con ella el mismo mapa se reconstruye sin
 red y sin que cambie. Los poblados salen de las localidades y de las clases "asentamientos
 humanos" y "zona urbana" de la vegetación; el agua, de los cuerpos de agua y de las corrientes
-perennes; los caminos, de la red vial y los caminos de terracería.
+perennes; los caminos, de la red vial y los caminos de terracería; la infraestructura, de los
+servicios públicos (escuelas, centros de salud, instalaciones de gobierno, de comunicación y
+de agua), las gasolineras y los establecimientos de agua y energía.
 """
 
 from __future__ import annotations
@@ -49,6 +53,21 @@ CAPA_LOCALIDADES = "Sitio_Inegi:Localidades"
 CAPA_CORRIENTES = "Sitio_Inegi:corriente_de_agua_250k"
 CORRIENTES_COMO_AGUA = ("PERENNE",)
 """Tipos de corriente que se pintan como agua; las intermitentes se secan y no frenan el fuego."""
+CAPAS_SERVICIOS = ("Sitio_Inegi:mg_Servicio_punto", "Sitio_Inegi:mg_Servicio_area")
+SERVICIOS_INFRAESTRUCTURA = (
+    "ESCUELA",
+    "CENTRO DE ASISTENCIA MEDICA",
+    "INSTALACION GUBERNAMENTAL",
+    "INSTALACION DE COMUNICACION",
+    "INSTALACION DE SERVICIOS",
+    "TANQUE DE AGUA",
+    "POZO",
+    "MERCADO",
+)
+"""Valores de ``GEOGRAFICO`` que cuentan como infraestructura. Quedan fuera templos, plazas,
+cementerios, camellones e instalaciones deportivas."""
+CAPAS_INFRAESTRUCTURA = ("Sitio_Inegi:Estaciones_de_servicio", "Sitio_Inegi:denue_EnergiaElectrica")
+"""Capas que cuentan completas: gasolineras y gaseras, y establecimientos de agua y energía."""
 FRACCION_LOCALIDAD = 0.2
 """Parte mínima de una celda cubierta por una localidad para contarla como poblado."""
 SUPERMUESTREO = 8
@@ -212,6 +231,22 @@ def obtener_corrientes(config: ConfigMapa) -> list[dict]:
     return _obtener_capa(config, CAPA_CORRIENTES, "corrientes de agua")
 
 
+def obtener_infraestructura(config: ConfigMapa) -> list[dict]:
+    """Objetos de infraestructura: servicios públicos elegidos y capas que cuentan completas."""
+    servicios = [
+        objeto
+        for capa in CAPAS_SERVICIOS
+        for objeto in _obtener_capa(config, capa, "servicios")
+        if _normalizar(str(objeto["properties"].get("GEOGRAFICO", "")))
+        in SERVICIOS_INFRAESTRUCTURA
+    ]
+    return servicios + [
+        objeto
+        for capa in CAPAS_INFRAESTRUCTURA
+        for objeto in _obtener_capa(config, capa, "infraestructura")
+    ]
+
+
 def _normalizar(texto: str) -> str:
     sin_acentos = unicodedata.normalize("NFD", texto)
     return "".join(c for c in sin_acentos if unicodedata.category(c) != "Mn").upper()
@@ -287,7 +322,7 @@ def _rasterizar(poligonos: list[dict], limites: tuple[float, ...], filas: int, c
 
 
 def _partes(geometria: dict | None, tipo: str) -> list:
-    """Partes de una geometría ``Multi``/simple del ``tipo`` pedido (Polygon o LineString)."""
+    """Partes de una geometría simple o ``Multi`` del ``tipo`` (Polygon, LineString, Point)."""
     if not geometria:
         return []
     if geometria["type"] == tipo:
@@ -331,6 +366,32 @@ def _rasterizar_localidades(
     fino = np.asarray(mascara, dtype=bool)
     fraccion = fino.reshape(filas, SUPERMUESTREO, columnas, SUPERMUESTREO).mean(axis=(1, 3))
     return fraccion >= FRACCION_LOCALIDAD
+
+
+def _rasterizar_infraestructura(
+    objetos: list[dict], limites: tuple[float, ...], filas: int, columnas: int
+) -> np.ndarray:
+    """Celdas que contienen un punto o que toca un área de infraestructura."""
+    oeste, sur, este, norte = limites
+    marcadas = np.zeros((filas, columnas), dtype=bool)
+    puntos = [
+        punto
+        for objeto in objetos
+        for punto in _partes(objeto.get("geometry"), "Point")
+    ]
+    for x, y, *_ in puntos:
+        fila = int((norte - y) / (norte - sur) * filas)
+        columna = int((x - oeste) / (este - oeste) * columnas)
+        if 0 <= fila < filas and 0 <= columna < columnas:
+            marcadas[fila, columna] = True
+    alto, ancho = filas * SUPERMUESTREO, columnas * SUPERMUESTREO
+    mascara = Image.new("1", (ancho, alto), 0)
+    dibujo = ImageDraw.Draw(mascara)
+    for objeto in objetos:
+        for anillos in _partes(objeto.get("geometry"), "Polygon"):
+            dibujo.polygon(_a_pixeles(anillos[0], limites, ancho, alto), fill=1)
+    fino = np.asarray(mascara, dtype=bool)
+    return marcadas | fino.reshape(filas, SUPERMUESTREO, columnas, SUPERMUESTREO).any(axis=(1, 3))
 
 
 def _rellenar_vacios(clase: np.ndarray) -> np.ndarray:
@@ -411,9 +472,16 @@ def construir_mapa_inegi(config: ConfigMapa) -> Mapa:
     densidad[nuevas] = cat.NORMAL  # las localidades no traen densidad
     vegetacion[rio] = cat.AGUA
 
+    infraestructura = _rasterizar_infraestructura(
+        obtener_infraestructura(config), limites, filas, columnas
+    )
+
+    # Cada regla pisa a la anterior: un poblado pesa más que la infraestructura que contiene.
     zona = np.zeros(vegetacion.shape, dtype=np.int8)
     zona[vegetacion == cat.AGRICULTURA] = cat.Z_CULTIVO
+    zona[infraestructura] = cat.Z_INFRAESTRUCTURA
     zona[vegetacion == cat.POBLADO] = cat.Z_POBLADO
+    zona[vegetacion == cat.AGUA] = cat.SIN_ZONA
     caminos = _rasterizar_lineas(obtener_caminos(config), limites, filas, columnas)
     caminos[vegetacion == cat.AGUA] = False  # un camino sobre un río o lago es un puente
 

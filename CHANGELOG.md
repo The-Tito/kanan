@@ -14,6 +14,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Agregado
 
+- El mapa de INEGI marca zonas de infraestructura: escuelas, centros de salud, instalaciones
+  de gobierno, de comunicación y de agua, gasolineras y establecimientos de agua y energía
+  (ADR 018).
 - Mapa de una zona de Chiapas con datos de INEGI (`mapa.tipo: inegi`): elevación y vegetación
   por rectángulo, con caché local, y selección de la zona en la app. Ejemplo en
   `configs/inegi.yaml`.

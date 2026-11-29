@@ -210,3 +210,12 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
 - Leaflet 1.9.4 va dentro del repositorio; sin dependencias nuevas de Python.
 - Botón "Borrar resultados" y aviso de resultados de otro mapa, para cambiar de zona sin
   confundirse con la corrida anterior.
+
+## 2026-11-28 · Infraestructura de INEGI (`feature/inegi-infraestructura`)
+
+- El mapa de INEGI marca infraestructura con los servicios públicos del Marco Geoestadístico,
+  las gasolineras y los establecimientos de agua y energía (ADR 018).
+- Celdas nuevas en las ocho zonas de ejemplo: Sierra Madre 0, Frailesca 4, Depresión Central
+  13, Altos 8, Selva Lacandona 1, Costa 6, Soconusco 15 y Norte 1.
+- Responde a una observación de la revisión de `feature/inegi-map-evaluation`; la zona núcleo
+  (áreas naturales protegidas) queda pendiente.

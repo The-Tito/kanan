@@ -170,6 +170,55 @@ def test_caminos_rios_y_localidades_entran_al_mapa(zona, red):
     assert mapa.prob_ignicion[agua | (mapa.vegetacion == cat.POBLADO)].sum() == 0
 
 
+def _punto(x: float, y: float, **propiedades) -> dict:
+    return {
+        "type": "Feature",
+        "properties": propiedades,
+        "geometry": {"type": "Point", "coordinates": [x, y]},
+    }
+
+
+def test_la_infraestructura_sale_de_servicios_gasolineras_y_energia(monkeypatch, zona):
+    """Cuentan los servicios elegidos fuera de los poblados; los templos y el agua no."""
+    oeste, sur, este, norte = limites_zona(zona)
+    ancho, alto = este - oeste, norte - sur
+
+    def en(columna: float, fila: float) -> tuple[float, float]:
+        """Centro de la celda (fila, columna) de la cuadrícula de 40 × 40."""
+        return oeste + (columna + 0.5) / 40 * ancho, norte - (fila + 0.5) / 40 * alto
+
+    x0, y0 = en(4.8, 4.8)
+    x1, y1 = en(5.2, 5.2)  # un área chica dentro de la celda (5, 5)
+    area = [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]
+    otras = _otras_capas(zona) | {
+        "mg_Servicio_punto": _coleccion([
+            _punto(*en(3, 3), GEOGRAFICO="Escuela"),
+            _punto(*en(3, 15), GEOGRAFICO="Centro de Asistencia Médica"),
+            _punto(*en(15, 3), GEOGRAFICO="Templo"),
+            _punto(*en(6, 32), GEOGRAFICO="Escuela"),  # dentro de la localidad
+            _punto(*en(20, 10), GEOGRAFICO="Pozo"),  # sobre el río perenne
+        ]),  # fmt: skip
+        "mg_Servicio_area": _coleccion([
+            {"type": "Feature", "properties": {"GEOGRAFICO": "Instalación Gubernamental"},
+             "geometry": {"type": "MultiPolygon", "coordinates": [area]}},
+        ]),  # fmt: skip
+        "Estaciones_de_servicio": _coleccion([_punto(*en(35, 3), CLASE="Gasolinera")]),
+        "denue_EnergiaElectrica": _coleccion([_punto(*en(35, 15))]),
+    }
+    tiff, texto = _respuestas(zona)
+    monkeypatch.setattr(mapa_inegi, "_pedir", _servidor(tiff, texto, otras))
+    mapa = construir_mapa(zona)
+
+    infraestructura = mapa.zona_valor == cat.Z_INFRAESTRUCTURA
+    esperadas = {(3, 3), (15, 3), (5, 5), (3, 35), (15, 35)}  # (fila, columna)
+    assert set(zip(*np.nonzero(infraestructura), strict=True)) == esperadas
+    assert mapa.zona_valor[32, 6] == cat.Z_POBLADO  # el poblado pesa más
+    assert mapa.zona_valor[10, 20] == cat.SIN_ZONA  # el agua no tiene valor
+    assert mapa.vegetacion[3, 35] == cat.AGRICULTURA  # la vegetación no cambia
+    pesos = cat.pesos_zonas()
+    assert pesos[mapa.zona_valor[3, 35]] > pesos[cat.Z_CULTIVO]
+
+
 def test_una_capa_fallida_se_explica(monkeypatch, zona):
     tiff, texto = _respuestas(zona)
     base = _servidor(tiff, texto)
@@ -184,9 +233,10 @@ def test_una_capa_fallida_se_explica(monkeypatch, zona):
 
 def test_la_segunda_vez_usa_la_cache(zona, red):
     primero = construir_mapa(zona)
-    assert len(red) == 6  # elevación, vegetación, localidades, dos de caminos y corrientes
+    # elevación, vegetación, localidades, dos de caminos, corrientes y cuatro de infraestructura
+    assert len(red) == 10
     segundo = construir_mapa(zona)
-    assert len(red) == 6
+    assert len(red) == 10
     assert np.array_equal(primero.vegetacion, segundo.vegetacion)
     assert np.array_equal(primero.elevacion, segundo.elevacion)
 
