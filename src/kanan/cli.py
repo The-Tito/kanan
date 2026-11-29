@@ -18,7 +18,7 @@ from kanan.aplicacion.corrida import (
     guardar_reporte,
 )
 from kanan.config import cargar_config
-from kanan.dominio.mapa_sintetico import construir_mapa
+from kanan.dominio.fuentes import construir_mapa
 from kanan.salidas import mapas
 
 

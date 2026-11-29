@@ -27,6 +27,9 @@ kanan = "kanan.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"kanan.interfaz" = ["mapa_web/*.html", "mapa_web/leaflet/**/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

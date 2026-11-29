@@ -28,12 +28,15 @@ from kanan.aplicacion.corrida import (
     filas_planes_elegidos,
     nombre_kanan,
 )
-from kanan.config import Config
-from kanan.dominio.mapa_sintetico import construir_mapa
+from kanan.config import Config, ConfigMapa
+from kanan.dominio.fuentes import construir_mapa
+from kanan.dominio.mapa import ErrorDeMapa
+from kanan.dominio.mapa_inegi import ZONAS_CHIAPAS
+from kanan.interfaz.selector_zona import leer_eleccion, selector_zona
 from kanan.optimizacion.aptitud import AREA, COSTO, ETIQUETAS, OBJETIVOS
 from kanan.optimizacion.seleccion import MENOR_AREA, NOMBRES
 from kanan.salidas import estilo, graficas, mapas, tablas
-from kanan.salidas.reporte import ENLACE_ZONA_REAL, MAPA_ZONA_REAL, ZONA_REAL
+from kanan.salidas.reporte import vista_de_zona
 
 PREAJUSTES = {
     "Rápida (unos 10 s)": {"poblacion": 40, "generaciones": 40, "entrenamiento": 100,
@@ -45,6 +48,8 @@ PREAJUSTES = {
 # Streamlit muestra en la página las cadenas sueltas del guion.)
 VELOCIDADES = {"Lenta": 0.35, "Normal": 0.12, "Rápida": 0.0}
 MAX_CUADROS_REPRODUCCION = 60
+FUENTES_MAPA = {"Sintético": "sintetico", "INEGI (Chiapas)": "inegi"}
+OTRA_ZONA = "Otra (coordenadas)"
 OTRO_PLAN = "Otro plan del frente"
 SELECCIONADO = "Seleccionado"
 
@@ -63,6 +68,12 @@ def a_csv(filas: list[tablas.Fila]) -> str:
     return salida.getvalue()
 
 
+def borrar_resultados() -> None:
+    """Olvida la corrida mostrada, para empezar de cero con otra zona o configuración."""
+    for clave in ("resultado", "cache", "plan", "plan_pendiente", "ultimo_clic", "seccion"):
+        st.session_state.pop(clave, None)
+
+
 # --- Barra lateral ----------------------------------------------------------------------
 
 
@@ -76,6 +87,32 @@ def barra_lateral() -> tuple[Config, bool]:
         pre = PREAJUSTES[nombre]
         n = list(PREAJUSTES).index(nombre)  # cambia las claves para reiniciar los campos
         pulsado = st.button("Ejecutar", type="primary", width="stretch", key="ejecutar")
+        if "resultado" in st.session_state:
+            st.button("Borrar resultados", width="stretch", key="borrar",
+                      on_click=borrar_resultados)  # fmt: skip
+
+        with st.expander("Mapa", expanded=True):
+            fuente = FUENTES_MAPA[st.radio("Fuente del mapa", list(FUENTES_MAPA),
+                                           key="fuente_mapa")]  # fmt: skip
+            mapa_config = base.mapa
+            if fuente == "inegi":
+                zona = st.selectbox("Zona de Chiapas", [*ZONAS_CHIAPAS, OTRA_ZONA], key="zona")
+                lon0, lat0 = ZONAS_CHIAPAS.get(zona, (base.mapa.longitud, base.mapa.latitud))
+                # El valor inicial va en el estado y no en ``value``: el mapa también lo cambia.
+                st.session_state.setdefault(f"longitud-{zona}", lon0)
+                st.session_state.setdefault(f"latitud-{zona}", lat0)
+                longitud = st.number_input("Longitud (centro)", -94.14, -90.37, step=0.01,
+                                           format="%.4f", key=f"longitud-{zona}")  # fmt: skip
+                latitud = st.number_input("Latitud (centro)", 14.53, 17.98, step=0.01,
+                                          format="%.4f", key=f"latitud-{zona}")  # fmt: skip
+                st.caption("Datos de INEGI de una zona de 8 × 8 km; la primera consulta de "
+                           "cada zona necesita internet.")  # fmt: skip
+                mapa_config = replace(base.mapa, tipo="inegi", longitud=float(longitud),
+                                      latitud=float(latitud))  # fmt: skip
+            else:
+                semilla_mapa = st.number_input("Semilla del mapa", 0, 999_999, base.mapa.semilla,
+                                               key="semilla_mapa")  # fmt: skip
+                mapa_config = replace(base.mapa, semilla=int(semilla_mapa))
 
         with st.expander("Brechas y presupuesto", expanded=True):
             presupuesto = st.number_input("Presupuesto (pesos)", 50_000, 2_000_000,
@@ -119,6 +156,7 @@ def barra_lateral() -> tuple[Config, bool]:
 
     config = replace(
         base,
+        mapa=mapa_config,
         brechas=replace(base.brechas, presupuesto=float(presupuesto), k=int(k),
                         longitud_min_m=float(lon_min), longitud_max_m=float(lon_max)),
         fuego=replace(base.fuego, duracion_max=int(duracion)),
@@ -148,7 +186,12 @@ def correr(config: Config) -> ResultadoCorrida | None:
         if mensaje.startswith("Validando"):
             barra.progress(0.85, text=f"{mensaje}…")
 
-    resultado = ejecutar(config, avisar, progreso)
+    try:
+        resultado = ejecutar(config, avisar, progreso)
+    except (ErrorDeMapa, ValueError) as error:
+        barra.empty()
+        st.error(f"No se pudo preparar el mapa: {error}")
+        return None
     barra.empty()
     return resultado
 
@@ -351,18 +394,37 @@ def pestana_evolucion(resultado: ResultadoCorrida) -> None:
     ))  # fmt: skip
 
 
+@st.cache_resource(show_spinner="Cargando el mapa…")
+def mapa_de(config_mapa: ConfigMapa):
+    """El mapa se arma una vez por configuración; con INEGI evita repetir las consultas."""
+    return construir_mapa(config_mapa)
+
+
 def pestana_zona(config: Config) -> None:
-    mapa = construir_mapa(config.mapa)
-    st.caption("El algoritmo trabaja sobre este mapa sintético, con los rasgos de La Sepultura.")
+    try:
+        mapa = mapa_de(config.mapa)
+    except (ErrorDeMapa, ValueError) as error:
+        st.error(f"No se pudo preparar el mapa: {error}")
+        return
+    if mapa.origen == "inegi":
+        st.caption("El algoritmo trabaja sobre esta zona de Chiapas con datos de INEGI. Los "
+                   "tipos de vegetación son una asignación aproximada a los del catálogo; los "
+                   "ríos son solo las corrientes perennes de escala 1:250 000.")  # fmt: skip
+    else:
+        st.caption("El algoritmo trabaja sobre este mapa sintético, con los rasgos de "
+                   "La Sepultura.")  # fmt: skip
     izquierda, derecha = st.columns(2)
     with izquierda:
         mostrar(mapas.figura_mapa(mapa, None))
     with derecha:
         mostrar(mapas.figura_riesgo(mapa))
+    nombre, vista, enlace, calcula_sobre_ella = vista_de_zona(config.mapa)
     st.subheader("La zona real")
-    st.caption(f"{ZONA_REAL}, en Google Maps. Solo es referencia visual: no se calcula sobre "
-               f"este terreno. Requiere internet; [abrir en Google Maps]({ENLACE_ZONA_REAL}).")  # fmt: skip
-    st.iframe(MAPA_ZONA_REAL, height=460)
+    st.caption(f"{nombre}, en Google Maps. "
+               + ("Es la misma zona sobre la que se calcula. " if calcula_sobre_ella
+                  else "Solo es referencia visual: no se calcula sobre este terreno. ")
+               + f"Requiere internet; [abrir en Google Maps]({enlace}).")  # fmt: skip
+    st.iframe(vista, height=460)
 
 
 def pestana_datos(resultado: ResultadoCorrida) -> None:
@@ -380,6 +442,37 @@ def pestana_datos(resultado: ResultadoCorrida) -> None:
     st.subheader("Configuración de esta corrida")
     st.json(resultado.sistema.config.a_dict(), expanded=1)
     st.caption("Para el reporte HTML con animaciones: `kanan ejecutar --reporte`.")
+
+
+# --- Selector de zona en el mapa --------------------------------------------------------
+
+
+def elegir_zona_en_el_mapa() -> None:
+    """Pasa lo elegido en el mapa a la barra lateral (se ejecuta antes de dibujar la página)."""
+    eleccion = leer_eleccion(st.session_state.get("selector_zona"), Config().mapa)
+    if eleccion is None:
+        return
+    longitud, latitud, zona = eleccion
+    if zona not in ZONAS_CHIAPAS:
+        zona = OTRA_ZONA
+    else:
+        longitud, latitud = ZONAS_CHIAPAS[zona]
+    st.session_state["zona"] = zona
+    st.session_state[f"longitud-{zona}"] = longitud
+    st.session_state[f"latitud-{zona}"] = latitud
+
+
+def seccion_selector_de_zona(config: Config, abierta: bool) -> None:
+    """Mapa de Chiapas donde se elige con un clic el centro de la zona de estudio."""
+    if config.mapa.tipo != "inegi":
+        return
+    with st.expander("Elegir la zona en el mapa", expanded=abierta):
+        selector_zona(config.mapa, ZONAS_CHIAPAS, key="selector_zona",
+                      on_change=elegir_zona_en_el_mapa)  # fmt: skip
+        st.caption("El rectángulo rojo es la zona de estudio (8 × 8 km). Haz clic en el mapa "
+                   "o en una zona de ejemplo (círculos azules) para moverla; el contorno verde "
+                   "es el límite de Chiapas. El mapa de fondo es de OpenStreetMap y necesita "
+                   "internet.")  # fmt: skip
 
 
 # --- Página -----------------------------------------------------------------------------
@@ -404,13 +497,18 @@ def main() -> None:
     resultado: ResultadoCorrida | None = st.session_state.get("resultado")
     st.title("Kanan")
     st.caption("Dónde construir brechas cortafuego, decidido por un algoritmo genético "
-               "multiobjetivo. Prototipo sobre un mapa sintético: no es una recomendación "
+               "multiobjetivo. Prototipo de apoyo a la decisión: no es una recomendación "
                "operativa.")  # fmt: skip
+    seccion_selector_de_zona(config, abierta=resultado is None)
     if resultado is None:
         st.info("Ajusta los parámetros en la barra lateral y pulsa **Ejecutar**.")
         pestana_zona(config)
         return
 
+    if resultado.sistema.config.mapa != config.mapa:
+        st.warning("Estos resultados son de otro mapa que el elegido ahora en la barra lateral. "
+                   "Pulsa **Ejecutar** para calcular con el nuevo o **Borrar resultados** para "
+                   "limpiar la pantalla.")  # fmt: skip
     # Un selector con estado en lugar de st.tabs: la sección sobrevive a cada recarga (un
     # clic en la gráfica recarga la página) y solo se dibuja la que está a la vista.
     secciones = {

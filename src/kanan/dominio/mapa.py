@@ -13,6 +13,10 @@ import numpy as np
 from kanan.dominio import catalogos as cat
 
 
+class ErrorDeMapa(RuntimeError):
+    """Una fuente de mapa no pudo entregar los datos (red, formato o zona sin datos)."""
+
+
 @dataclass(frozen=True)
 class Mapa:
     vegetacion: np.ndarray
@@ -30,6 +34,8 @@ class Mapa:
     tam_celda_m: float
     poblados: tuple[tuple[int, int, int], ...] = ()
     """Centro (fila, columna) y radio en celdas de cada poblado."""
+    origen: str = "sintetico"
+    """Fuente de los datos (``config.TIPOS_DE_MAPA``); los textos del reporte dependen de ella."""
 
     def __post_init__(self) -> None:
         forma = self.vegetacion.shape

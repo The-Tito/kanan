@@ -178,3 +178,35 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
 - Alexandridis et al. (2008): confirmados autores, título, revista, año y DOI. El volumen y
   las páginas que se habían citado de memoria (204(1), 191–201) no se pudieron confirmar y se
   retiraron.
+
+## 2026-11-28 · Fuentes de mapa (`feature/map-source-interface`)
+
+- `construir_mapa` pasa a `dominio/fuentes.py` y despacha por `ConfigMapa.tipo` entre las
+  fuentes registradas; hoy solo existe `sintetico`.
+- La distancia a celdas marcadas y la probabilidad de ignición salen del generador sintético a
+  `dominio/capas.py` para que otras fuentes apliquen la misma regla.
+- `Mapa` gana el campo `origen`. El mapa sintético quedó idéntico celda por celda (tres
+  semillas, dos formas). Decisión en el ADR 014 y plan en `docs/planes/10-fuentes-de-mapa.md`.
+
+## 2026-11-28 · Mapa de INEGI para Chiapas (`feature/inegi-map-source`)
+
+- Nueva fuente de mapa `inegi`: elevación (WCS, CEM 3.0 a 30 m) y vegetación (WFS) de una zona
+  de Chiapas por rectángulo, con caché local y sin dependencias nuevas (ADR 015).
+- Se probó en ocho zonas de Chiapas (Sierra Madre, Frailesca, Depresión Central, Altos, Selva
+  Lacandona, Costa, Soconusco y Norte): cada mapa se arma en 1 a 2 s.
+- Los poblados salen de las clases de asentamientos de INEGI; una zona sin poblados se corre
+  sin el método de referencia "alrededor de poblados".
+- La app actual permite elegir la fuente y la zona. Faltan caminos y ríos (fase 3).
+
+## 2026-11-28 · Caminos, ríos y localidades de INEGI (`feature/inegi-roads-rivers`)
+
+- El mapa de INEGI suma localidades, red vial y caminos, y corrientes perennes (ADR 016).
+- Las ocho zonas de ejemplo ya traen caminos y poblados; la prueba sin red cubre las tres capas.
+
+## 2026-11-28 · Selector de zona en el mapa (`feature/zone-map-picker`)
+
+- La zona de estudio se elige con un clic sobre un mapa de Chiapas (Leaflet y OpenStreetMap);
+  los campos de la barra lateral siguen disponibles (ADR 017).
+- Leaflet 1.9.4 va dentro del repositorio; sin dependencias nuevas de Python.
+- Botón "Borrar resultados" y aviso de resultados de otro mapa, para cambiar de zona sin
+  confundirse con la corrida anterior.

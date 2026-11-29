@@ -11,10 +11,10 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from kanan.config import Config
+from kanan.config import Config, ConfigMapa
 from kanan.dominio import catalogos as cat
+from kanan.dominio.fuentes import construir_mapa
 from kanan.dominio.mapa import Mapa
-from kanan.dominio.mapa_sintetico import construir_mapa
 from kanan.dominio.plan import GENES_POR_BRECHA, TrazadorBrechas
 from kanan.optimizacion.aptitud import AREA, OBJETIVOS, Evaluador
 from kanan.optimizacion.hipervolumen import hipervolumen_por_generacion
@@ -130,8 +130,9 @@ def validar(
     metodos: dict[str, np.ndarray | None] = {
         SIN_BRECHAS: None,
         AL_AZAR: referencias.planes_al_azar(trazador, config.validacion.n_planes_azar, rng),
-        POBLADOS: referencias.plan_alrededor_de_poblados(trazador, config.escenarios),
     }
+    if sistema.mapa.poblados:  # una zona real puede no tener poblados
+        metodos[POBLADOS] = referencias.plan_alrededor_de_poblados(trazador, config.escenarios)
     if config.validacion.busqueda_aleatoria:
         candidatos, obj = referencias.busqueda_aleatoria(
             trazador, sistema.evaluador.aptitud(sistema.entrenamiento), ag.evaluaciones, rng
@@ -183,13 +184,19 @@ def _escenario_de_muestra(sistema: Sistema, brechas: np.ndarray) -> int:
     return int(candidatos[np.argmax((sin - con)[candidatos])])
 
 
+def _origen_del_mapa(m: ConfigMapa) -> str:
+    if m.tipo == "inegi":
+        return f"centro en longitud {m.longitud:.4f}, latitud {m.latitud:.4f}"
+    return f"semilla {m.semilla}"
+
+
 def _parametros(config: Config, resultado: ResultadoCorrida) -> list[tuple[str, str]]:
     m, b, f, e, a = config.mapa, config.brechas, config.fuego, config.escenarios, config.ag
     hectareas = m.filas * m.columnas * m.tam_celda_m**2 / 10_000
     tiempos = resultado.segundos
     return [
         ("Mapa", f"{m.tipo}, {m.filas} × {m.columnas} celdas de {m.tam_celda_m:.0f} m "
-                 f"({hectareas:,.0f} ha), semilla {m.semilla}"),
+                 f"({hectareas:,.0f} ha), {_origen_del_mapa(m)}"),
         ("Brechas", f"K = {b.k}, de {b.longitud_min_m:.0f} a {b.longitud_max_m:.0f} m, "
                     f"ancho {b.ancho_m:.0f} m"),
         ("Presupuesto", f"{b.presupuesto:,.0f} pesos"),
@@ -209,18 +216,31 @@ def _parametros(config: Config, resultado: ResultadoCorrida) -> list[tuple[str, 
     ]  # fmt: skip
 
 
-NOTAS = [
-    "El mapa es sintético: imita relieve, vegetación, poblados y caminos del área, pero no es "
-    "La Sepultura real.",
-    "Los parámetros del fuego (p_h, c1, c2, a) son los publicados por Alexandridis et al. "
-    "(2008); los de cada tipo de vegetación, los costos y los valores ecológicos son supuestos.",
-    "Cada paso del autómata no equivale a un tiempo real calibrado; la duración máxima "
-    "representa el tiempo hasta que el incendio se combate.",
-    "Una celda mide 100 m y una brecha real unos 10 m: la brecha se modela como la celda "
-    "completa sin combustible.",
-    "El costo se mide en pesos con tarifas supuestas por metro; sirve para comparar planes, "
-    "no como presupuesto de obra.",
-]
+NOTA_MAPA = {
+    "sintetico": "El mapa es sintético: imita relieve, vegetación, poblados y caminos del área, "
+    "pero no es La Sepultura real.",
+    "inegi": "El mapa se armó con datos de INEGI (relieve CEM 3.0, uso del suelo y vegetación, "
+    "localidades, red vial y corrientes de agua) llevados a la cuadrícula; las clases de "
+    "vegetación de INEGI se asignaron a los siete tipos del catálogo de Kanan, así que el "
+    "combustible es una aproximación. Las corrientes son las perennes de la escala 1:250 000: "
+    "los arroyos menores no aparecen.",
+}
+
+
+def notas(mapa: Mapa) -> list[str]:
+    """Límites que se declaran en el reporte; el primero depende de la fuente del mapa."""
+    return [
+        NOTA_MAPA[mapa.origen],
+        "Los parámetros del fuego (p_h, c1, c2, a) son los publicados por Alexandridis et al. "
+        "(2008); los de cada tipo de vegetación, los costos y los valores ecológicos son "
+        "supuestos.",
+        "Cada paso del autómata no equivale a un tiempo real calibrado; la duración máxima "
+        "representa el tiempo hasta que el incendio se combate.",
+        f"Una celda mide {mapa.tam_celda_m:.0f} m y una brecha real unos 10 m: la brecha se "
+        "modela como la celda completa sin combustible.",
+        "El costo se mide en pesos con tarifas supuestas por metro; sirve para comparar planes, "
+        "no como presupuesto de obra.",
+    ]
 
 
 def filas_planes_elegidos(resultado: ResultadoCorrida) -> list[tablas.Fila]:
@@ -362,7 +382,8 @@ def guardar_reporte(resultado: ResultadoCorrida, carpeta: Path, avisar: Avisar =
         planes=planes_reporte,
         comparacion=filas_comparacion,
         metodos_kanan={r.nombre for r in resultado.comparacion if r.es_kanan},
-        notas=NOTAS,
+        notas=notas(mapa),
+        origen=mapa.origen,
     )
     ruta = carpeta / "reporte.html"
     generar_reporte(datos, ruta)

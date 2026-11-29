@@ -18,3 +18,7 @@ consecuencias. Una decisión no se edita para cambiarla: se agrega otra que la r
 | [011](011-video-generado-por-codigo.md) | Video explicativo generado por código | Aceptada |
 | [012](012-app-interactiva.md) | Aplicación interactiva; el reporte HTML pasa a ser opcional | Aceptada |
 | [013](013-candado-para-codigo-paralelo.md) | Candado global para el código paralelo | Aceptada |
+| [014](014-fuentes-de-mapa.md) | Fuentes de mapa intercambiables y capas derivadas compartidas | Aceptada |
+| [015](015-datos-de-inegi-por-rectangulo.md) | Datos de INEGI consultados por rectángulo, con caché | Aceptada |
+| [016](016-caminos-rios-y-localidades-de-inegi.md) | Caminos, ríos y localidades del mapa de INEGI | Aceptada |
+| [017](017-selector-de-zona-en-mapa.md) | Selector de zona sobre un mapa (Leaflet y OpenStreetMap) | Aceptada |

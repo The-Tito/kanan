@@ -4,8 +4,27 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Sin publicar]
 
+### Cambiado
+
+- Si el mapa no tiene poblados, la comparación omite el método "alrededor de poblados" en lugar
+  de fallar.
+- Las notas y avisos del reporte y de la app dependen de la fuente del mapa.
+- `construir_mapa` se importa desde `kanan.dominio.fuentes` y despacha entre fuentes de mapa
+  registradas. El mapa sintético no cambia.
+
 ### Agregado
 
+- Mapa de una zona de Chiapas con datos de INEGI (`mapa.tipo: inegi`): elevación y vegetación
+  por rectángulo, con caché local, y selección de la zona en la app. Ejemplo en
+  `configs/inegi.yaml`.
+- Botón "Borrar resultados" y aviso cuando los resultados mostrados son de otro mapa que el
+  elegido en la barra lateral.
+- Selector de zona en un mapa de Chiapas (Leaflet y OpenStreetMap) en la app: un clic elige el
+  centro de la zona de estudio (ADR 017).
+- El mapa de INEGI incluye localidades (poblados), red vial y caminos, y corrientes perennes de
+  agua (ADR 016).
+- Registro de fuentes de mapa, módulo de capas derivadas (`dominio/capas.py`) y campo
+  `Mapa.origen` como base para usar datos reales.
 - Guía de estudio: diez módulos, ruta para rehacer el proyecto y preguntas de defensa.
 - Botón "Reproducir" en el simulador de incendios de la app, con tres velocidades.
 - Documento de justificación del stack tecnológico, con tres alternativas comparadas.

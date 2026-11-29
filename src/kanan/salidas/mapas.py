@@ -79,8 +79,13 @@ def _leyenda_mapa(con_brechas: bool) -> list:
     return elementos
 
 
+TITULO_MAPA = {"sintetico": "Área de estudio (mapa sintético)",
+               "inegi": "Área de estudio (datos de INEGI)"}  # fmt: skip
+
+
 def figura_mapa(mapa: Mapa, ruta: Path, brechas: np.ndarray | None = None,
-                titulo: str = "Área de estudio (mapa sintético)") -> None:  # fmt: skip
+                titulo: str | None = None) -> None:  # fmt: skip
+    titulo = titulo or TITULO_MAPA[mapa.origen]
     estilo.aplicar()
     figura, ax = plt.subplots(figsize=(8.2, 6.2))
     dibujar_fondo(ax, mapa)
