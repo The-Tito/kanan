@@ -14,6 +14,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Agregado
 
+- `docs/formulas.md`: todas las fórmulas del sistema (fuego, escenarios, costo, impacto
+  ecológico, objetivos, NSGA-II, hipervolumen, elección de planes y comparación) en un solo
+  documento.
 - Mapa de una zona de Chiapas con datos de INEGI (`mapa.tipo: inegi`): elevación y vegetación
   por rectángulo, con caché local, y selección de la zona en la app. Ejemplo en
   `configs/inegi.yaml`.
