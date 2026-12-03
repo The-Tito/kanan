@@ -6,6 +6,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Cambiado
 
+- La densidad de la vegetación de INEGI usa tres niveles: primaria densa, secundaria normal y
+  rala solo el pastizal, la inducida y la agricultura (ADR 019).
+- Los huecos de elevación (hasta el 5 % de las celdas) se rellenan con las vecinas en lugar de
+  rechazar la zona.
 - Si el mapa no tiene poblados, la comparación omite el método "alrededor de poblados" en lugar
   de fallar.
 - Las notas y avisos del reporte y de la app dependen de la fuente del mapa.
@@ -17,6 +21,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - `docs/formulas.md`: todas las fórmulas del sistema (fuego, escenarios, costo, impacto
   ecológico, objetivos, NSGA-II, hipervolumen, elección de planes y comparación) en un solo
   documento.
+- Zonas núcleo de las reservas de Chiapas (polígonos de CONANP incluidos en el paquete) como
+  zona de valor del mapa de INEGI, con "La Sepultura (zona núcleo Tres Picos)" como zona de
+  ejemplo (ADR 019).
+- Aviso en la app y en el reporte cuando la zona casi no tiene valor expuesto.
+- El mapa de INEGI marca zonas de infraestructura: escuelas, centros de salud, instalaciones
+  de gobierno, de comunicación y de agua, gasolineras y establecimientos de agua y energía
+  (ADR 018).
 - Mapa de una zona de Chiapas con datos de INEGI (`mapa.tipo: inegi`): elevación y vegetación
   por rectángulo, con caché local, y selección de la zona en la app. Ejemplo en
   `configs/inegi.yaml`.

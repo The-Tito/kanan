@@ -12,6 +12,7 @@ from PIL import Image
 
 from kanan.aplicacion import corrida
 from kanan.config import (
+    LIMITES_CHIAPAS,
     Config,
     ConfigAG,
     ConfigEscenarios,
@@ -19,8 +20,8 @@ from kanan.config import (
     ConfigValidacion,
     limites_zona,
 )
+from kanan.dominio import capas, mapa_inegi
 from kanan.dominio import catalogos as cat
-from kanan.dominio import mapa_inegi
 from kanan.dominio.fuentes import construir_mapa
 from kanan.dominio.mapa import ErrorDeMapa
 
@@ -170,6 +171,108 @@ def test_caminos_rios_y_localidades_entran_al_mapa(zona, red):
     assert mapa.prob_ignicion[agua | (mapa.vegetacion == cat.POBLADO)].sum() == 0
 
 
+def _punto(x: float, y: float, **propiedades) -> dict:
+    return {
+        "type": "Feature",
+        "properties": propiedades,
+        "geometry": {"type": "Point", "coordinates": [x, y]},
+    }
+
+
+def test_la_infraestructura_sale_de_servicios_gasolineras_y_energia(monkeypatch, zona):
+    """Cuentan los servicios elegidos fuera de los poblados; los templos y el agua no."""
+    oeste, sur, este, norte = limites_zona(zona)
+    ancho, alto = este - oeste, norte - sur
+
+    def en(columna: float, fila: float) -> tuple[float, float]:
+        """Centro de la celda (fila, columna) de la cuadrícula de 40 × 40."""
+        return oeste + (columna + 0.5) / 40 * ancho, norte - (fila + 0.5) / 40 * alto
+
+    x0, y0 = en(4.8, 4.8)
+    x1, y1 = en(5.2, 5.2)  # un área chica dentro de la celda (5, 5)
+    area = [[[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]]
+    otras = _otras_capas(zona) | {
+        "mg_Servicio_punto": _coleccion([
+            _punto(*en(3, 3), GEOGRAFICO="Escuela"),
+            _punto(*en(3, 15), GEOGRAFICO="Centro de Asistencia Médica"),
+            _punto(*en(15, 3), GEOGRAFICO="Templo"),
+            _punto(*en(6, 32), GEOGRAFICO="Escuela"),  # dentro de la localidad
+            _punto(*en(20, 10), GEOGRAFICO="Pozo"),  # sobre el río perenne
+        ]),  # fmt: skip
+        "mg_Servicio_area": _coleccion([
+            {"type": "Feature", "properties": {"GEOGRAFICO": "Instalación Gubernamental"},
+             "geometry": {"type": "MultiPolygon", "coordinates": [area]}},
+        ]),  # fmt: skip
+        "Estaciones_de_servicio": _coleccion([_punto(*en(35, 3), CLASE="Gasolinera")]),
+        "denue_EnergiaElectrica": _coleccion([_punto(*en(35, 15))]),
+    }
+    tiff, texto = _respuestas(zona)
+    monkeypatch.setattr(mapa_inegi, "_pedir", _servidor(tiff, texto, otras))
+    mapa = construir_mapa(zona)
+
+    infraestructura = mapa.zona_valor == cat.Z_INFRAESTRUCTURA
+    esperadas = {(3, 3), (15, 3), (5, 5), (3, 35), (15, 35)}  # (fila, columna)
+    assert set(zip(*np.nonzero(infraestructura), strict=True)) == esperadas
+    assert mapa.zona_valor[32, 6] == cat.Z_POBLADO  # el poblado pesa más
+    assert mapa.zona_valor[10, 20] == cat.SIN_ZONA  # el agua no tiene valor
+    assert mapa.vegetacion[3, 35] == cat.AGRICULTURA  # la vegetación no cambia
+    pesos = cat.pesos_zonas()
+    assert pesos[mapa.zona_valor[3, 35]] > pesos[cat.Z_CULTIVO]
+
+
+def test_la_zona_de_la_sepultura_cae_en_su_zona_nucleo(monkeypatch, tmp_path):
+    longitud, latitud = mapa_inegi.ZONAS_CHIAPAS["La Sepultura (zona núcleo Tres Picos)"]
+    config = ConfigMapa(tipo="inegi", longitud=longitud, latitud=latitud, cache=str(tmp_path))
+    tiff, texto = _respuestas(config, poblado=False)
+    monkeypatch.setattr(mapa_inegi, "_pedir", _servidor(tiff, texto))
+    mapa = construir_mapa(config)
+    fraccion = (mapa.zona_valor == cat.Z_NUCLEO).mean()
+    assert 0.25 < fraccion < 0.5
+    assert capas.aviso_poco_valor(mapa.zona_valor) is None  # el núcleo es valor suficiente
+
+
+def test_el_agua_no_es_zona_nucleo(monkeypatch, tmp_path):
+    longitud, latitud = mapa_inegi.ZONAS_CHIAPAS["La Sepultura (zona núcleo Tres Picos)"]
+    config = ConfigMapa(tipo="inegi", longitud=longitud, latitud=latitud, cache=str(tmp_path))
+    tiff, texto = _respuestas(config, poblado=False)
+    monkeypatch.setattr(mapa_inegi, "_pedir", _servidor(tiff, texto, _otras_capas(config)))
+    mapa = construir_mapa(config)
+    agua = mapa.vegetacion == cat.AGUA
+    assert agua.any() and (mapa.zona_valor[agua] == cat.SIN_ZONA).all()
+    poblado = mapa.vegetacion == cat.POBLADO
+    assert poblado.any() and (mapa.zona_valor[poblado] == cat.Z_POBLADO).all()  # pesa más
+
+
+def test_los_poligonos_de_zonas_nucleo_son_los_de_chiapas():
+    zonas = mapa_inegi.zonas_nucleo()
+    reservas = {z["properties"]["reserva"] for z in zonas}
+    assert {"La Sepultura", "El Triunfo", "La Encrucijada", "Selva El Ocote"} <= reservas
+    oeste, sur, este, norte = LIMITES_CHIAPAS
+    for zona in zonas:
+        puntos = np.concatenate([
+            np.array(anillo).reshape(-1, 2)
+            for parte in (zona["geometry"]["coordinates"]
+                          if zona["geometry"]["type"] == "MultiPolygon"
+                          else [zona["geometry"]["coordinates"]])
+            for anillo in parte
+        ])  # fmt: skip
+        assert oeste - 0.1 <= puntos[:, 0].min() and puntos[:, 0].max() <= este + 0.1
+        assert sur - 0.1 <= puntos[:, 1].min() and puntos[:, 1].max() <= norte + 0.1
+
+
+def test_aviso_si_casi_no_hay_valor():
+    vacio = np.zeros((40, 40), dtype=np.int8)
+    aviso = capas.aviso_poco_valor(vacio)
+    assert aviso and "valor afectado" in aviso
+    con_valor = vacio.copy()
+    con_valor[:, :10] = cat.Z_CULTIVO
+    assert capas.aviso_poco_valor(con_valor) is None
+    sintetico = construir_mapa(ConfigMapa())
+    assert capas.aviso_poco_valor(sintetico.zona_valor) is None
+    sin_valor = replace(sintetico, zona_valor=np.zeros(sintetico.forma, dtype=np.int8))
+    assert aviso in corrida.notas(sin_valor)
+
+
 def test_una_capa_fallida_se_explica(monkeypatch, zona):
     tiff, texto = _respuestas(zona)
     base = _servidor(tiff, texto)
@@ -184,9 +287,10 @@ def test_una_capa_fallida_se_explica(monkeypatch, zona):
 
 def test_la_segunda_vez_usa_la_cache(zona, red):
     primero = construir_mapa(zona)
-    assert len(red) == 6  # elevación, vegetación, localidades, dos de caminos y corrientes
+    # elevación, vegetación, localidades, dos de caminos, corrientes y cuatro de infraestructura
+    assert len(red) == 10
     segundo = construir_mapa(zona)
-    assert len(red) == 6
+    assert len(red) == 10
     assert np.array_equal(primero.vegetacion, segundo.vegetacion)
     assert np.array_equal(primero.elevacion, segundo.elevacion)
 
@@ -198,9 +302,20 @@ def test_una_respuesta_que_no_es_imagen_se_explica_y_no_se_guarda(monkeypatch, z
     assert not list((mapa_inegi.directorio_cache(zona)).glob("*"))
 
 
-def test_elevacion_con_celdas_sin_dato_falla(monkeypatch, zona):
+def test_una_columna_de_elevacion_sin_dato_se_rellena(monkeypatch, zona):
+    """El borde de un mosaico del CEM puede venir vacío (32767): se rellena con las vecinas."""
+    elevacion = np.tile(np.linspace(600, 1400, 160), (160, 1))
+    elevacion[:, -1] = 32767
+    tiff, texto = _respuestas(zona)
+    monkeypatch.setattr(mapa_inegi, "_pedir", _servidor(_tiff(elevacion), texto))
+    mapa = construir_mapa(zona)
+    assert 600 <= mapa.elevacion.min() and mapa.elevacion.max() <= 1400
+    assert abs(mapa.elevacion[:, -1].mean() - mapa.elevacion[:, -2].mean()) < 20
+
+
+def test_elevacion_con_muchas_celdas_sin_dato_falla(monkeypatch, zona):
     sin_dato = np.full((160, 160), 800.0)
-    sin_dato[3, 3] = 65535  # valor típico de "sin dato" en 16 bits
+    sin_dato[:, :40] = 32767  # una cuarta parte de la zona
     monkeypatch.setattr(mapa_inegi, "_pedir", lambda url: _tiff(sin_dato))
     with pytest.raises(ErrorDeMapa, match="sin dato"):
         construir_mapa(zona)
@@ -234,12 +349,12 @@ def test_un_fallo_de_red_se_explica(monkeypatch, zona):
         ("PASTIZAL CULTIVADO", cat.PASTIZAL, cat.RALA),
         ("VEGETACION INDUCIDA", cat.PASTIZAL, cat.RALA),
         ("BOSQUE DE CONIFERAS", cat.PINO_ENCINO, cat.DENSA),
-        ("BOSQUE DE CONIFERAS/SECUNDARIO", cat.PINO_ENCINO, cat.RALA),
+        ("BOSQUE DE CONIFERAS/SECUNDARIO", cat.PINO_ENCINO, cat.NORMAL),
         ("BOSQUE DE ENCINO", cat.PINO_ENCINO, cat.DENSA),
-        ("BOSQUE MESOFILO DE MONTANA/SECUNDARIO", cat.MESOFILO, cat.RALA),
+        ("BOSQUE MESOFILO DE MONTANA/SECUNDARIO", cat.MESOFILO, cat.NORMAL),
         ("SELVA PERENNIFOLIA", cat.MESOFILO, cat.DENSA),
-        ("SELVA PERENNIFOLIA/SECUNDARIO", cat.MESOFILO, cat.RALA),
-        ("SELVA CADUCIFOLIA/SECUNDARIO", cat.SELVA_BAJA, cat.RALA),
+        ("SELVA PERENNIFOLIA/SECUNDARIO", cat.MESOFILO, cat.NORMAL),
+        ("SELVA CADUCIFOLIA/SECUNDARIO", cat.SELVA_BAJA, cat.NORMAL),
     ],
 )
 def test_clases_de_inegi_en_el_catalogo(nombre, vegetacion, densidad):

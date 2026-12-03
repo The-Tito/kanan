@@ -13,6 +13,7 @@ import yaml
 
 from kanan.config import Config, ConfigMapa
 from kanan.dominio import catalogos as cat
+from kanan.dominio.capas import aviso_poco_valor
 from kanan.dominio.fuentes import construir_mapa
 from kanan.dominio.mapa import Mapa
 from kanan.dominio.plan import GENES_POR_BRECHA, TrazadorBrechas
@@ -220,17 +221,22 @@ NOTA_MAPA = {
     "sintetico": "El mapa es sintético: imita relieve, vegetación, poblados y caminos del área, "
     "pero no es La Sepultura real.",
     "inegi": "El mapa se armó con datos de INEGI (relieve CEM 3.0, uso del suelo y vegetación, "
-    "localidades, red vial y corrientes de agua) llevados a la cuadrícula; las clases de "
-    "vegetación de INEGI se asignaron a los siete tipos del catálogo de Kanan, así que el "
-    "combustible es una aproximación. Las corrientes son las perennes de la escala 1:250 000: "
-    "los arroyos menores no aparecen.",
+    "localidades, red vial, corrientes de agua y puntos de servicios) y las zonas núcleo de "
+    "CONANP, llevados a la cuadrícula; las clases de vegetación de INEGI se asignaron a los "
+    "siete tipos del catálogo de Kanan, así que el combustible es una aproximación. Las "
+    "corrientes son las perennes de la escala 1:250 000. La zona núcleo solo existe en las "
+    "cinco reservas con zonificación publicada (El Ocote, La Sepultura, El Triunfo, La "
+    "Encrucijada y Humedales de Montaña); otras reservas, como Montes Azules, no la tienen "
+    "en estos datos.",
 }
 
 
 def notas(mapa: Mapa) -> list[str]:
     """Límites que se declaran en el reporte; el primero depende de la fuente del mapa."""
+    aviso = aviso_poco_valor(mapa.zona_valor)
     return [
         NOTA_MAPA[mapa.origen],
+        *([aviso] if aviso else []),
         "Los parámetros del fuego (p_h, c1, c2, a) son los publicados por Alexandridis et al. "
         "(2008); los de cada tipo de vegetación, los costos y los valores ecológicos son "
         "supuestos.",
