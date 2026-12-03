@@ -57,7 +57,6 @@ SELECCIONADO = "Seleccionado"
 
 PASOS = (("zona", "Zona"), ("configurar", "Configurar"),
          ("resultado", "Resultado"), ("explorar", "Explorar"))  # fmt: skip
-NUMEROS_DE_PASO = "①②③④"
 
 # Los tres planes de Kanan con el nombre y la frase que la persona ve (en el orden de las
 # tarjetas). Las claves y los nombres técnicos siguen siendo los del algoritmo.
@@ -174,8 +173,8 @@ def cabecera(paso: str, hay_resultado: bool, n_corridas: int, bloqueada: bool = 
         for columna, (i, (id_paso, nombre)) in zip(columnas[1:5], enumerate(PASOS), strict=True):
             hecho = (activo is not None and i < activo) or (hay_resultado and i < 2 and i != activo)
             situacion = "activo" if i == activo else "hecho" if hecho else "pendiente"
-            marca = "✓" if hecho else NUMEROS_DE_PASO[i]
-            columna.button(f"{marca} {nombre}", key=f"nav-{situacion}-{id_paso}",
+            # El número o la palomita del círculo los pone la hoja de estilos según la clave.
+            columna.button(nombre, key=f"nav-{situacion}-{id_paso}",
                            on_click=ir_a, args=(id_paso,), width="stretch",
                            disabled=bloqueada or (i >= 2 and not hay_resultado))  # fmt: skip
         etiqueta = f"Corridas · {n_corridas}" if n_corridas else "Corridas"

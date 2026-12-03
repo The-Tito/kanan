@@ -279,6 +279,29 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
   background: var(--b100); color: var(--bosque); font-weight: 600;
 }}
 [class*="st-key-nav-hecho-"] button {{ color: var(--bosque); }}
+/* El número de cada paso va en un círculo propio (no en un carácter), para que el círculo
+   tenga aire alrededor del número. */
+[class*="st-key-nav-"] button p {{
+  display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.05rem; line-height: 1;
+}}
+[class*="st-key-nav-"][class*="-zona"] button p::before,
+[class*="st-key-nav-"][class*="-configurar"] button p::before,
+[class*="st-key-nav-"][class*="-resultado"] button p::before,
+[class*="st-key-nav-"][class*="-explorar"] button p::before {{
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  flex: none; width: 1.7rem; height: 1.7rem; border: 1.5px solid currentColor;
+  border-radius: 50%; font: 600 0.9rem/1 var(--numeros); padding-bottom: 1px;
+}}
+[class*="st-key-nav-"][class*="-zona"] button p::before {{ content: "1"; }}
+[class*="st-key-nav-"][class*="-configurar"] button p::before {{ content: "2"; }}
+[class*="st-key-nav-"][class*="-resultado"] button p::before {{ content: "3"; }}
+[class*="st-key-nav-"][class*="-explorar"] button p::before {{ content: "4"; }}
+[class*="st-key-nav-hecho-"][class*="st-key-nav-"] button p::before {{
+  content: "✓"; background: var(--bosque); border-color: var(--bosque); color: #fff;
+}}
+[class*="st-key-nav-activo-"][class*="st-key-nav-"] button p::before {{
+  background: var(--bosque); border-color: var(--bosque); color: #fff;
+}}
 .st-key-nav-corridas button {{
   border: 1px solid var(--linea); background: #fff; color: var(--tinta); border-radius: 10px;
   justify-content: center;
