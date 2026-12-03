@@ -493,6 +493,10 @@ def pestana_zona(config: Config) -> None:
     except (ErrorDeMapa, ValueError) as error:
         st.error(f"No se pudo preparar el mapa: {error}")
         return
+    origen = "Datos de INEGI" if mapa.origen == "inegi" else "Mapa sintético"
+    st.markdown(tema.portada_html(
+        "Zona de estudio", "La zona sobre la que trabaja el algoritmo", origen,
+    ), unsafe_allow_html=True)  # fmt: skip
     if mapa.origen == "inegi":
         st.caption("El algoritmo trabaja sobre esta zona de Chiapas con datos de INEGI. Los "
                    "tipos de vegetación son una asignación aproximada a los del catálogo; los "
