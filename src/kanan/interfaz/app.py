@@ -22,6 +22,7 @@ import streamlit as st
 
 from kanan.aplicacion.corrida import (
     AL_AZAR,
+    DESCRIPCIONES,
     SIN_BRECHAS,
     ResultadoCorrida,
     ejecutar,
@@ -203,11 +204,59 @@ def correr(config: Config) -> ResultadoCorrida | None:
 # --- Pestañas ---------------------------------------------------------------------------
 
 
+def ir_al_plan(indice: int) -> None:
+    """Abre un plan en «Explorar planes» (se ejecuta antes de dibujar la página)."""
+    st.session_state["plan"] = indice
+    st.session_state["seccion"] = "Explorar planes"
+
+
 def pestana_resultado(resultado: ResultadoCorrida) -> None:
+    config = resultado.sistema.config
     base = resultado.metodo(SIN_BRECHAS)
     azar = resultado.metodo(AL_AZAR)
     mejor = resultado.metodo(nombre_kanan(MENOR_AREA))
     entrenamiento = resultado.frente_objetivos[resultado.elegidos[MENOR_AREA], AREA]
+    colores = dict(zip(resultado.elegidos, estilo.COLORES_PLANES, strict=True))
+    origen = "INEGI · Chiapas" if config.mapa.tipo == "inegi" else "Mapa sintético"
+    contexto = (f"{origen} · ${config.brechas.presupuesto:,.0f} · "
+                f"{config.brechas.k} brechas")  # fmt: skip
+    reduccion = mejor.reduccion_frente_a(base)
+    if reduccion > 0:
+        titular = (f"Con el plan de menor área, arden {mejor.area_media:,.0f} ha en lugar de "
+                   f"{base.area_media:,.0f}")  # fmt: skip
+        texto = (f"Una reducción de {reduccion:.0%}, medida en {len(resultado.sistema.prueba)} "
+                 "incendios que el algoritmo nunca vio y con el mismo presupuesto para todos "
+                 "los métodos.")  # fmt: skip
+    else:
+        titular = "En esta corrida las brechas no redujeron el área quemada"
+        texto = (f"Se midió en {len(resultado.sistema.prueba)} incendios que el algoritmo "
+                 "nunca vio.")  # fmt: skip
+    st.markdown(tema.portada_html(contexto, titular, texto), unsafe_allow_html=True)
+    if mejor.area_media >= azar.area_media:
+        st.warning("En esta corrida Kanan no superó a las brechas al azar. Prueba con más "
+                   "generaciones o más escenarios de entrenamiento.")  # fmt: skip
+
+    # Los tres planes que elige Kanan; cada tarjeta abre ese plan en «Explorar planes».
+    for columna, (clave, indice) in zip(st.columns(len(resultado.elegidos)),
+                                        resultado.elegidos.items(), strict=True):  # fmt: skip
+        plan = resultado.metodo(nombre_kanan(clave))
+        destacada = clave == MENOR_AREA
+        with columna, st.container(key=f"tarjeta-{'destacada-' if destacada else ''}{clave}"):
+            st.markdown(tema.tarjeta_plan_html(
+                NOMBRES[clave], colores[clave], DESCRIPCIONES[clave], plan.area_media,
+                plan.reduccion_frente_a(base), plan.costo_medio,
+                "Destacado" if destacada else None,
+            ), unsafe_allow_html=True)  # fmt: skip
+            st.button("Ver este plan →", key=f"ver-{clave}", on_click=ir_al_plan,
+                      args=(indice,), type="primary" if destacada else "secondary",
+                      width="stretch")  # fmt: skip
+
+    filas = [(r.nombre, r.area_media, colores.get(clave_de(r.nombre, resultado), estilo.REFERENCIA))
+             for r in resultado.comparacion]  # fmt: skip
+    st.markdown(tema.barras_html("Área quemada por método",
+                                 "Hectáreas que arden en promedio en los incendios de prueba. "
+                                 "Menos es mejor.", filas), unsafe_allow_html=True)  # fmt: skip
+
     a, b, c, d = st.columns(4)
     a.metric("Kanan (menor área)", f"{mejor.area_media:,.0f} ha",
              f"{-mejor.reduccion_frente_a(base):.0%} vs. sin brechas", delta_color="inverse")  # fmt: skip
@@ -216,20 +265,22 @@ def pestana_resultado(resultado: ResultadoCorrida) -> None:
     c.metric("Planes en el frente", len(resultado.frente_planes))
     d.metric("Optimización", f"{resultado.segundos['optimizacion']:.1f} s")
     d.caption(f"{resultado.ag.evaluaciones:,} planes evaluados")
-    if mejor.area_media >= azar.area_media:
-        st.warning("En esta corrida Kanan no superó a las brechas al azar. Prueba con más "
-                   "generaciones o más escenarios de entrenamiento.")  # fmt: skip
     st.caption(
         f"Todos los métodos usan el mismo presupuesto y se miden en "
         f"{len(resultado.sistema.prueba)} incendios que el algoritmo nunca vio. En los de "
         f"entrenamiento, el mejor plan obtuvo {entrenamiento:,.0f} ha: la diferencia mide cuánto "
         f"se ajustó a los incendios que vio."
     )
-    mostrar(graficas.figura_comparacion(resultado.comparacion))
     with st.expander("Tabla y dispersión por escenario"):
         st.dataframe(tablas.filas_comparacion(resultado.comparacion, base), width="stretch",
                      hide_index=True)  # fmt: skip
+        mostrar(graficas.figura_comparacion(resultado.comparacion))
         mostrar(graficas.figura_cajas(resultado.comparacion))
+
+
+def clave_de(nombre_metodo: str, resultado: ResultadoCorrida) -> str | None:
+    """Clave del plan de Kanan que lleva ese nombre en la comparación (None si es otro método)."""
+    return next((c for c in resultado.elegidos if nombre_kanan(c) == nombre_metodo), None)
 
 
 def grafica_frente(resultado: ResultadoCorrida, plan: int, eje_x: str, eje_y: str):

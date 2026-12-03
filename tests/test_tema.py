@@ -97,3 +97,23 @@ def test_la_hoja_de_estilos_cubre_los_controles_del_panel_por_su_clave():
     css = tema.css()
     for clave in ("preajuste", "ejecutar", "borrar", "seccion"):
         assert f".st-key-{clave}" in css, clave
+
+
+def test_la_tarjeta_de_un_plan_muestra_area_reduccion_y_costo():
+    html = tema.tarjeta_plan_html("Menor área quemada", "#2a5fa8", "Texto", 855.4, 0.351, 350000,
+                                  "Destacado")  # fmt: skip
+    assert "855 <small>ha</small>" in html and "35.1%" in html and "$350,000" in html
+    assert "background:#2a5fa8" in html and "k-pildora" in html
+    assert "k-pildora" not in tema.tarjeta_plan_html("Otro", "#000000", "t", 1, 0, 1)
+    assert "\n" not in html
+
+
+def test_los_textos_de_las_piezas_se_escapan():
+    assert "<script>" not in tema.portada_html("a", "<script>x</script>", "t")
+    assert "&lt;b&gt;" in tema.barras_html("t", "s", [("<b>", 1.0, "#000000")])
+
+
+def test_las_barras_son_proporcionales_al_mayor_valor():
+    html = tema.barras_html("t", "s", [("a", 100.0, "#111111"), ("b", 50.0, "#222222")])
+    assert "width:100.0%" in html and "width:50.0%" in html
+    assert "<b>100</b>" in html and tema.barras_html("t", "s", []).count("k-barra\"") == 0

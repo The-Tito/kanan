@@ -12,6 +12,7 @@ tema antes de que Streamlit esté en marcha.
 from __future__ import annotations
 
 from functools import lru_cache
+from html import escape
 
 from kanan.salidas import estilo
 
@@ -303,6 +304,46 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
 }}
 .st-key-ejecutar button {{ padding: 0.7rem 1rem; font-size: 1rem; }}
 .st-key-borrar button {{ border-color: var(--linea); color: var(--t2); }}
+
+/* Resultado ---------------------------------------------------------------------------- */
+.k-eyebrow {{
+  font: 600 12px/1.2 var(--texto); letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--t2); margin: 0 0 10px;
+}}
+.k-hero h1 {{
+  font: 600 40px/1.1 var(--titulos); letter-spacing: -0.01em; margin: 0 0 10px;
+  max-width: 860px; text-wrap: balance;
+}}
+.k-hero p {{ color: var(--t2); font-size: 17px; max-width: 760px; margin: 0 0 8px; }}
+[class*="st-key-tarjeta-"] {{
+  background: var(--sup); border: 1px solid var(--linea); border-radius: 14px; padding: 20px;
+  gap: 0.6rem;
+}}
+[class*="st-key-tarjeta-"] .stButton {{ margin-top: 14px; }}
+[class*="st-key-tarjeta-destacada-"] {{ background: #fff; border: 2px solid var(--bosque); }}
+.k-plan-cab {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; }}
+.k-plan-nombre {{ display: flex; align-items: center; gap: 8px; font-weight: 600; }}
+.k-punto {{ width: 12px; height: 12px; border-radius: 50%; display: inline-block; }}
+.k-pildora {{
+  display: inline-block; padding: 3px 10px; border-radius: 99px; font: 600 12px var(--texto);
+  background: var(--b100); color: var(--bosque);
+}}
+.k-plan-texto {{ color: var(--t2); font-size: 14px; min-height: 64px; margin: 6px 0 4px; }}
+.k-cifra {{ font: 500 36px/1 var(--numeros); margin: 4px 0 10px; }}
+.k-cifra small {{ font-size: 16px; color: var(--t2); }}
+.k-dato {{ display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }}
+.k-dato span {{ color: var(--t2); }}
+.k-dato b {{ font: 500 14px var(--numeros); }}
+.k-barras {{ background: var(--sup); border: 1px solid var(--linea); border-radius: 14px;
+  padding: 20px 22px; }}
+.k-barras h3 {{ font: 600 22px/1.2 var(--titulos); margin: 0; }}
+.k-barras p {{ color: var(--t2); font-size: 14px; margin: 2px 0 8px; }}
+.k-barra {{
+  display: grid; grid-template-columns: minmax(130px, 220px) 1fr 70px; align-items: center;
+  gap: 12px; font-size: 14px; margin: 9px 0;
+}}
+.k-barra i {{ height: 16px; border-radius: 5px; display: block; min-width: 2px; }}
+.k-barra b {{ font: 500 14px var(--numeros); text-align: right; }}
 """
 
 
@@ -354,3 +395,48 @@ def cabecera(hay_resultado: bool, seccion: str | None) -> None:
     import streamlit as st
 
     st.markdown(cabecera_html(hay_resultado, seccion), unsafe_allow_html=True)
+
+
+# --- Piezas de la vista de resultados -----------------------------------------------------
+
+
+def _pesos(valor: float, decimales: int = 0) -> str:
+    return f"${valor:,.{decimales}f}"
+
+
+def portada_html(eyebrow: str, titular: str, texto: str) -> str:
+    """Titular de una vista: contexto, conclusión en grande y una frase que la explica."""
+    return (
+        f'<div class="k-hero"><div class="k-eyebrow">{escape(eyebrow)}</div>'
+        f"<h1>{escape(titular)}</h1><p>{escape(texto)}</p></div>"
+    )
+
+
+def tarjeta_plan_html(
+    nombre: str, color: str, descripcion: str, area_ha: float, reduccion: float, costo: float,
+    pildora: str | None = None,
+) -> str:  # fmt: skip
+    """Contenido de la tarjeta de un plan; el botón que lo abre lo pone Streamlit debajo."""
+    marca = f'<span class="k-pildora">{escape(pildora)}</span>' if pildora else ""
+    return (
+        f'<div class="k-plan-cab"><span class="k-plan-nombre"><i class="k-punto" '
+        f'style="background:{color}"></i>{escape(nombre)}</span>{marca}</div>'
+        f'<div class="k-plan-texto">{escape(descripcion)}</div>'
+        f'<div class="k-cifra">{area_ha:,.0f} <small>ha</small></div>'
+        f'<div class="k-dato"><span>Reducción</span><b>{reduccion:.1%}</b></div>'
+        f'<div class="k-dato"><span>Costo</span><b>{_pesos(costo)}</b></div>'
+    )
+
+
+def barras_html(titulo: str, subtitulo: str, filas: list[tuple[str, float, str]]) -> str:
+    """Barras horizontales (etiqueta, valor, color) con el valor escrito al final de cada una."""
+    mayor = max((valor for _, valor, _ in filas), default=0.0) or 1.0
+    barras = "".join(
+        f'<div class="k-barra"><span>{escape(etiqueta)}</span>'
+        f'<i style="width:{100 * valor / mayor:.1f}%;background:{color}"></i>'
+        f"<b>{valor:,.0f}</b></div>"
+        for etiqueta, valor, color in filas
+    )
+    return (
+        f'<div class="k-barras"><h3>{escape(titulo)}</h3><p>{escape(subtitulo)}</p>{barras}</div>'
+    )
