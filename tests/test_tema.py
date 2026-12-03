@@ -129,3 +129,15 @@ def test_las_etapas_marcan_hechas_la_activa_y_las_que_esperan():
     html = tema.etapas_html(["uno", "dos", "tres"], 1)
     assert html.count("k-etapa hecha") == 1 and html.count("k-etapa activa") == 1
     assert html.count("k-etapa espera") == 1 and html.count("✓") == 1
+
+
+def test_la_rosa_de_vientos_dibuja_el_sector_elegido():
+    html = tema.rosa_de_vientos_html(120, 240)
+    assert "de 120 a 240 grados" in html
+    assert "L169.3,140.0A80 80 0 0 1 30.7,140.0Z" in html  # el sector del sur, arco corto
+    cruzando = tema.rosa_de_vientos_html(300, 60)  # cruza el norte: 120° de abertura
+    assert "A80 80 0 0 1" in cruzando
+    assert "A80 80 0 1 1" in tema.rosa_de_vientos_html(0, 270)  # más de media vuelta
+    completa = tema.rosa_de_vientos_html(0, 360)
+    assert 'r="80" fill="#C2410C"' in completa
+    assert "<path d=\"M100 100" not in tema.rosa_de_vientos_html(90, 90)  # sin abertura

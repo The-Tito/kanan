@@ -11,6 +11,7 @@ tema antes de que Streamlit esté en marcha.
 
 from __future__ import annotations
 
+import math
 from functools import lru_cache
 from html import escape
 
@@ -373,6 +374,8 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
 .k-etapa.activa i {{ background: #fff; border: 2px solid var(--bosque); color: var(--bosque); }}
 .k-etapa.espera {{ color: var(--tenue); }}
 
+.k-rosa {{ display: flex; justify-content: center; }}
+
 /* Pantallas angostas ----------------------------------------------------------------------- */
 @media (max-width: 900px) {{
   .k-hero h1 {{ font-size: 28px; }}
@@ -400,6 +403,44 @@ def aplicar() -> None:
 def marca_html() -> str:
     """El logo con el nombre, a la izquierda de la cabecera."""
     return f'<div class="k-marca">{logo_svg(34, "kc")}<span>Kanan</span></div>'
+
+
+def rosa_de_vientos_html(desde: float, hasta: float, tamano: int = 210) -> str:
+    """Rosa de los vientos con el sector de azimut elegido (0° norte, 90° este, en sentido horario).
+
+    El rango puede cruzar el norte (por ejemplo, de 300° a 60°). Solo dibuja lo elegido.
+    """
+    centro, radio = 100.0, 80.0
+
+    def punto(azimut: float) -> str:
+        t = math.radians(azimut)
+        return f"{centro + radio * math.sin(t):.1f} {centro - radio * math.cos(t):.1f}"
+
+    abertura = (hasta - desde) % 360 or (360 if hasta != desde else 0)
+    if abertura >= 360:
+        sector = (f'<circle cx="100" cy="100" r="80" fill="{BRASA}" fill-opacity=".2" '
+                  f'stroke="{BRASA}" stroke-width="2"/>')  # fmt: skip
+    elif abertura > 0:
+        grande = 1 if abertura > 180 else 0
+        sector = (f'<path d="M100 100L{punto(desde).replace(" ", ",")}A80 80 0 {grande} 1 '
+                  f'{punto(hasta).replace(" ", ",")}Z" fill="{BRASA}" fill-opacity=".2" '
+                  f'stroke="{BRASA}" stroke-width="2" stroke-linejoin="round"/>')  # fmt: skip
+    else:
+        sector = ""
+    descripcion = (f"Rosa de los vientos: el viento sopla en el sector de {desde:.0f} a "
+                   f"{hasta:.0f} grados")  # fmt: skip
+    return (
+        f'<div class="k-rosa"><svg viewBox="0 0 200 200" role="img" '
+        f'aria-label="{escape(descripcion)}" '
+        f'style="width:{tamano}px;height:{tamano}px;max-width:100%">'
+        f'<circle cx="100" cy="100" r="80" fill="#fff" stroke="{LINEA}" stroke-width="1.5"/>'
+        f'<circle cx="100" cy="100" r="40" fill="none" stroke="{LINEA}"/>{sector}'
+        f'<path d="M100 30V170M30 100H170" stroke="{LINEA}"/>'
+        f'<g font-family="Inter,sans-serif" font-size="13" font-weight="600" fill="{TINTA_2}" '
+        'text-anchor="middle"><text x="100" y="20">N</text><text x="100" y="190">S</text>'
+        '<text x="187" y="105">E</text><text x="13" y="105">O</text></g>'
+        f'<circle cx="100" cy="100" r="4" fill="{TINTA}"/></svg></div>'
+    )
 
 
 def resumen_html(filas: list[tuple[str, str]]) -> str:

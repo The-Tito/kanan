@@ -335,17 +335,23 @@ def pagina_configurar(config: Config) -> None:
             st.slider("Número de brechas (K)", 2, 16, key="k")
             st.slider("Longitud de cada brecha (m)", 100, 5000, step=100, key="longitud")
         with st.container(key="tarjeta-viento"):
-            st.subheader("Viento y fuego")
-            st.caption("Kanan simula incendios con viento dentro de este rango.")
-            st.slider("Velocidad del viento (m/s)", 0.0, 20.0, step=0.5, key="viento_vel",
-                      help="Rango de la velocidad del viento en los incendios simulados.")  # fmt: skip
-            desde, hasta = st.columns(2)
-            desde.slider("Sopla desde (azimut °)", 0, 360, step=5, key="dir_min",
-                         help="El azimut cuenta los grados desde el norte: 0° es norte, 90° es "
-                         "este, 180° sur y 270° oeste.")  # fmt: skip
-            hasta.slider("Hasta (azimut °)", 0, 360, step=5, key="dir_max")
-            st.caption("0° es norte y 90° es este. El rango puede cruzar el norte.")
-            st.slider("Duración máxima del incendio (pasos)", 10, 120, key="duracion")
+            controles, rosa = st.columns([3, 2], vertical_alignment="center")
+            with controles:
+                st.subheader("Viento y fuego")
+                st.caption("Kanan simula incendios con viento dentro de este rango.")
+                st.slider("Velocidad del viento (m/s)", 0.0, 20.0, step=0.5, key="viento_vel",
+                          help="Rango de la velocidad del viento en los incendios simulados.")  # fmt: skip
+                desde, hasta = st.columns(2)
+                desde.number_input("Sopla desde (° azimut)", 0, 360, step=5, key="dir_min",
+                                   help="El azimut cuenta los grados desde el norte: 0° es norte, "
+                                   "90° es este, 180° sur y 270° oeste.")  # fmt: skip
+                hasta.number_input("Hasta (° azimut)", 0, 360, step=5, key="dir_max")
+                st.slider("Duración máxima del incendio (pasos)", 10, 120, key="duracion")
+            with rosa:
+                st.markdown(tema.rosa_de_vientos_html(config.escenarios.viento_dir_min,
+                                                      config.escenarios.viento_dir_max),
+                            unsafe_allow_html=True)  # fmt: skip
+                st.caption("0° es norte y 90° es este. El rango puede cruzar el norte.")
         with st.expander("Avanzado: algoritmo genético"):
             st.caption("El algoritmo genético va mejorando un conjunto de planes de brechas. Los "
                        "valores por omisión funcionan bien.")  # fmt: skip
