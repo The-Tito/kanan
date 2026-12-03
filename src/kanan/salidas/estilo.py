@@ -1,8 +1,8 @@
 """Estilo común de las figuras.
 
-Colores categóricos en orden fijo (azul, naranja, aqua), tomados de una paleta validada para
-daltonismo. El color sigue a la entidad: cada plan de Kanan conserva el suyo en todas las
-figuras, y los métodos de referencia van en gris.
+Paleta «Bosque y brasa» y tipografía Inter. Los planes de Kanan llevan colores categóricos en
+orden fijo (azul, ámbar, cielo), distinguibles también con daltonismo. El color sigue a la
+entidad: cada plan conserva el suyo en todas las figuras, y los métodos de referencia van en gris.
 """
 
 from __future__ import annotations
@@ -13,21 +13,24 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
 
-SUPERFICIE = "#fcfcfb"
-TINTA = "#0b0b0b"
-TINTA_SECUNDARIA = "#52514e"
-TINTA_TENUE = "#898781"
-REJILLA = "#e1e0d9"
-EJE = "#c3c2b7"
+SUPERFICIE = "#fcfbf7"
+TINTA = "#17231c"
+TINTA_SECUNDARIA = "#4b5a50"
+TINTA_TENUE = "#8b948a"
+REJILLA = "#e9e5d8"
+EJE = "#ddd8c8"
 
-SERIE_1, SERIE_2, SERIE_3 = "#2a78d6", "#eb6834", "#1baf7a"
+SERIE_1, SERIE_2, SERIE_3 = "#2a5fa8", "#e69f00", "#56b4e9"
 COLORES_PLANES = (SERIE_1, SERIE_2, SERIE_3)
 REFERENCIA = "#b4b2aa"
 
-COLOR_BRECHA = "#0b0b0b"
-COLOR_LLAMAS = "#e34948"
+COLOR_BRECHA = TINTA
+COLOR_LLAMAS = "#e8431f"
 COLOR_QUEMADO = "#3a3836"
 MAPA_PROBABILIDAD = "Oranges"
+
+# Si Inter no está instalada, matplotlib usa la siguiente de la lista sin avisar.
+FUENTES = ["Inter", "DejaVu Sans"]
 
 DPI = 130
 
@@ -56,6 +59,7 @@ def aplicar() -> None:
             "ytick.labelsize": 8,
             "legend.frameon": False,
             "legend.fontsize": 8,
+            "font.family": FUENTES,
             "font.size": 9,
             "lines.linewidth": 2.0,
         }

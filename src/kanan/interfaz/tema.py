@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from kanan.salidas import estilo
+
 # --- Paleta ------------------------------------------------------------------------------
 PAPEL = "#F6F3EA"
 SUPERFICIE = "#FCFBF7"
@@ -37,12 +39,10 @@ ERROR = "#B3261E"
 
 # Un color por plan elegido, en el orden de ``ResultadoCorrida.elegidos`` (menor área, menor
 # costo e impacto, más equilibrado). Azul, ámbar y cielo se distinguen también con daltonismo.
-COLOR_MAS_PROTECCION = "#2A5FA8"
-COLOR_MAS_BARATO = "#E69F00"
-COLOR_MAS_EQUILIBRADO = "#56B4E9"
-COLORES_PLANES = (COLOR_MAS_PROTECCION, COLOR_MAS_BARATO, COLOR_MAS_EQUILIBRADO)
-REFERENCIA = "#B4B2AA"
-QUEMADO = "#3A3836"
+# Son los mismos de las figuras (``salidas.estilo``), para que un plan se vea igual en todo.
+COLORES_PLANES = estilo.COLORES_PLANES
+REFERENCIA = estilo.REFERENCIA
+QUEMADO = estilo.COLOR_QUEMADO
 
 # --- Tipografía --------------------------------------------------------------------------
 FUENTES_GOOGLE = (

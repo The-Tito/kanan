@@ -53,3 +53,15 @@ def test_la_hoja_de_estilos_solo_usa_colores_de_la_paleta_o_neutros():
     permitidos |= {"#fff", "#ffffff"}
     ajenos = {c.lower() for c in _colores(css)} - permitidos
     assert ajenos <= {"#ece8db", "#e6eff7", "#163f63", "#5e3e00", "#f8e2e0", "#7a1812", "#17402e"}
+
+
+def test_las_figuras_usan_la_paleta_y_la_tipografia_de_la_app():
+    import matplotlib.pyplot as plt
+
+    from kanan.salidas import estilo
+
+    estilo.aplicar()
+    assert plt.rcParams["font.family"][0] == "Inter"
+    assert plt.rcParams["figure.facecolor"] == estilo.SUPERFICIE == tema.SUPERFICIE.lower()
+    assert estilo.TINTA == tema.TINTA.lower() and estilo.COLOR_LLAMAS == tema.LLAMA.lower()
+    assert tema.COLORES_PLANES == estilo.COLORES_PLANES
