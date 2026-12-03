@@ -236,13 +236,14 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
 
 /* Selector de secciones (radio horizontal con clave «seccion») ------------------------- */
 .st-key-seccion [role="radiogroup"] {{
-  display: inline-flex; gap: 3px; padding: 3px; background: #ECE8DB; border-radius: 10px;
+  display: inline-flex; flex-direction: row; gap: 3px; padding: 3px; background: #ECE8DB;
+  border-radius: 10px;
   flex-wrap: wrap;
 }}
 .st-key-seccion [role="radiogroup"] label {{
   padding: 7px 16px; border-radius: 8px; margin: 0; color: var(--t2); cursor: pointer;
 }}
-.st-key-seccion [role="radiogroup"] label > div:first-child {{ display: none; }}
+.st-key-seccion [role="radiogroup"] label > div > div:first-child {{ display: none; }}
 .st-key-seccion [role="radiogroup"] label p {{ font-weight: 500; font-size: 0.9rem; }}
 .st-key-seccion [role="radiogroup"] label:has(input:checked) {{
   background: #fff; box-shadow: 0 1px 2px #0002;
@@ -275,6 +276,33 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
 .k-paso.activo {{ background: var(--b100); color: var(--bosque); font-weight: 600; }}
 .k-paso.activo i {{ background: var(--bosque); color: #fff; }}
 .k-paso.hecho i {{ background: var(--b500); color: #fff; }}
+
+/* Panel «Tu corrida» -------------------------------------------------------------------- */
+.k-panel-titulo {{
+  font: 600 24px/1.1 var(--titulos); letter-spacing: -0.01em; color: var(--tinta);
+  margin: 0 0 2px;
+}}
+.st-key-preajuste [role="radiogroup"] {{
+  display: flex; flex-direction: row; gap: 3px; padding: 3px; background: #ECE8DB;
+  border-radius: 10px;
+}}
+.st-key-preajuste [role="radiogroup"] > div {{ flex: 1; }}
+.st-key-preajuste [role="radiogroup"] label {{
+  width: 100%; justify-content: center; padding: 7px 8px; border-radius: 8px; margin: 0;
+  text-align: center; cursor: pointer;
+}}
+.st-key-preajuste [role="radiogroup"] label > div > div:first-child {{ display: none; }}
+.st-key-preajuste [role="radiogroup"] label p {{
+  font-size: 0.82rem; font-weight: 500; color: var(--t2);
+}}
+.st-key-preajuste [role="radiogroup"] label:has(input:checked) {{
+  background: #fff; box-shadow: 0 1px 2px #0002;
+}}
+.st-key-preajuste [role="radiogroup"] label:has(input:checked) p {{
+  color: var(--bosque); font-weight: 600;
+}}
+.st-key-ejecutar button {{ padding: 0.7rem 1rem; font-size: 1rem; }}
+.st-key-borrar button {{ border-color: var(--linea); color: var(--t2); }}
 """
 
 

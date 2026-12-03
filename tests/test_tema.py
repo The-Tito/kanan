@@ -91,3 +91,9 @@ def test_la_cabecera_lleva_el_logo_y_los_pasos_en_una_sola_linea():
     html = tema.cabecera_html(True, "Resultado")
     assert "<svg" in html and "k-marca" in html and "k-pasos" in html
     assert "\n" not in html  # una línea con sangría de 4 o más la leería Markdown como código
+
+
+def test_la_hoja_de_estilos_cubre_los_controles_del_panel_por_su_clave():
+    css = tema.css()
+    for clave in ("preajuste", "ejecutar", "borrar", "seccion"):
+        assert f".st-key-{clave}" in css, clave

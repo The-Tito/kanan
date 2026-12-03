@@ -83,8 +83,8 @@ def barra_lateral() -> tuple[Config, bool]:
     """Entradas del sistema. Devuelve la configuración y si se pidió ejecutar."""
     base = Config()
     with st.sidebar:
-        st.header("Kanan")
-        st.caption("Brechas cortafuego con NSGA-II")
+        st.markdown('<p class="k-panel-titulo">Tu corrida</p>', unsafe_allow_html=True)
+        st.caption("Lo básico está a la vista; los ajustes del algoritmo, en «Avanzado».")
         nombre = st.radio("Tamaño de la corrida", list(PREAJUSTES), key="preajuste")
         pre = PREAJUSTES[nombre]
         n = list(PREAJUSTES).index(nombre)  # cambia las claves para reiniciar los campos
@@ -126,7 +126,7 @@ def barra_lateral() -> tuple[Config, bool]:
                 (int(base.brechas.longitud_min_m), int(base.brechas.longitud_max_m)), 100,
                 key="longitud",
             )  # fmt: skip
-        with st.expander("Viento y fuego"):
+        with st.expander("Viento y fuego", expanded=True):
             vel_min, vel_max = st.slider(
                 "Velocidad del viento (m/s)", 0.0, 20.0,
                 (base.escenarios.viento_vel_min, base.escenarios.viento_vel_max), 0.5,
@@ -137,9 +137,11 @@ def barra_lateral() -> tuple[Config, bool]:
             dir_max = st.slider("Viento hacia: hasta (azimut °)", 0, 360,
                                 int(base.escenarios.viento_dir_max), 5, key="dir_max")  # fmt: skip
             st.caption("0° es norte y 90° es este. El rango puede cruzar el norte.")
+        with st.expander("Avanzado"):
+            st.markdown("**Simulación**")
             duracion = st.slider("Duración máxima del incendio (pasos)", 10, 120,
                                  base.fuego.duracion_max, key="duracion")  # fmt: skip
-        with st.expander("Algoritmo genético"):
+            st.markdown("**Algoritmo genético**")
             poblacion = st.number_input("Población (par)", 4, 400, pre["poblacion"], 2,
                                         key=f"poblacion-{n}")  # fmt: skip
             generaciones = st.number_input("Generaciones", 1, 1000, pre["generaciones"], 10,
