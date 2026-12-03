@@ -6,6 +6,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Cambiado
 
+- Rediseño visual de la app (ADR 020): paleta «Bosque y brasa», Fraunces, Inter y JetBrains
+  Mono, logo del pino cortado por una brecha, cabecera con indicador de pasos, barra lateral
+  «Tu corrida» con lo técnico en «Avanzado», tarjetas de plan y las mismas cinco secciones.
+  El algoritmo, el simulador y los mapas no cambian; las figuras toman la paleta nueva.
+- «Duración máxima del incendio» pasa a «Avanzado» y «Viento y fuego» aparece abierto.
+- Las tarjetas de plan de «Resultado» abren ese plan en «Explorar planes».
 - La densidad de la vegetación de INEGI usa tres niveles: primaria densa, secundaria normal y
   rala solo el pastizal, la inducida y la agricultura (ADR 019).
 - Los huecos de elevación (hasta el 5 % de las celdas) se rellenan con las vecinas en lugar de

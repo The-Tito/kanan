@@ -227,3 +227,13 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
 - La zona de La Sepultura queda con 36 % de celdas de zona núcleo; Selva Lacandona y Norte
   siguen sin valor (sus reservas no tienen zona núcleo publicada) y muestran el aviso.
 - Se rellenan los huecos de elevación del borde de los mosaicos del CEM.
+
+## 2026-12-03 · Rediseño visual del frontend (`feature/rediseno-frontend`)
+
+- La app cambia de aspecto sin tocar el algoritmo, el simulador ni los mapas: tema por las
+  opciones de `kanan app`, hoja de estilos en `interfaz/tema.py` y figuras con la paleta y la
+  tipografía nuevas (ADR 020, plan 11).
+- Un commit por vista; las pruebas de la app, del selector de zona y de las figuras pasan sin
+  cambios. Queda fuera el historial de corridas, cancelar o pausar, el asistente por pasos, el
+  estilo de mapa «Suave» y el tema oscuro.
+- La rama se queda en local hasta que se valide; no se ha subido a GitHub.
