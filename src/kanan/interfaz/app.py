@@ -466,13 +466,19 @@ def pestana_planes(resultado: ResultadoCorrida) -> None:
 
 def pestana_evolucion(resultado: ResultadoCorrida) -> None:
     colores = dict(zip(resultado.elegidos, estilo.COLORES_PLANES, strict=True))
-    st.caption("Valores sobre los escenarios de entrenamiento, generación por generación.")
+    st.markdown(tema.portada_html(
+        "Evolución", "Cómo fue mejorando el algoritmo, generación por generación",
+        "Valores sobre los escenarios de entrenamiento: los incendios que el algoritmo sí vio.",
+    ), unsafe_allow_html=True)  # fmt: skip
     mostrar(graficas.figura_evolucion(resultado.ag.historial))
-    mostrar(graficas.figura_hipervolumen(resultado.hipervolumen))
-    mostrar(graficas.figura_pareto(
-        resultado.frente_objetivos,
-        {NOMBRES[c]: (i, colores[c]) for c, i in resultado.elegidos.items()},
-    ))  # fmt: skip
+    izquierda, derecha = st.columns(2)
+    with izquierda:
+        mostrar(graficas.figura_hipervolumen(resultado.hipervolumen))
+    with derecha:
+        mostrar(graficas.figura_pareto(
+            resultado.frente_objetivos,
+            {NOMBRES[c]: (i, colores[c]) for c, i in resultado.elegidos.items()},
+        ))  # fmt: skip
 
 
 @st.cache_resource(show_spinner="Cargando el mapa…")
