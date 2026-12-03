@@ -33,6 +33,7 @@ from kanan.dominio.capas import aviso_poco_valor
 from kanan.dominio.fuentes import construir_mapa
 from kanan.dominio.mapa import ErrorDeMapa
 from kanan.dominio.mapa_inegi import ZONAS_CHIAPAS
+from kanan.interfaz import tema
 from kanan.interfaz.selector_zona import leer_eleccion, selector_zona
 from kanan.optimizacion.aptitud import AREA, COSTO, ETIQUETAS, OBJETIVOS
 from kanan.optimizacion.seleccion import MENOR_AREA, NOMBRES
@@ -483,8 +484,9 @@ def seccion_selector_de_zona(config: Config, abierta: bool) -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="Kanan", page_icon="🌲", layout="wide")
+    st.set_page_config(page_title="Kanan", page_icon=tema.icono_pagina(), layout="wide")
     estilo.aplicar()
+    tema.aplicar()
     # Un clic en la gráfica cambia el plan antes de que exista el campo que lo muestra.
     if "plan_pendiente" in st.session_state:
         st.session_state["plan"] = st.session_state.pop("plan_pendiente")

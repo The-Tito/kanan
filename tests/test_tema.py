@@ -1,0 +1,55 @@
+"""Pruebas del aspecto de la aplicación (paleta, logo, tema de Streamlit)."""
+
+import re
+
+from kanan.interfaz import tema
+
+
+def _colores(texto: str) -> list[str]:
+    return re.findall(r"#[0-9a-fA-F]{6}\b", texto)
+
+
+def test_la_paleta_son_colores_hexadecimales_validos():
+    for nombre in ("PAPEL", "SUPERFICIE", "LINEA", "TINTA", "BOSQUE", "BRASA", "LLAMA", "AVISO"):
+        assert re.fullmatch(r"#[0-9A-Fa-f]{6}", getattr(tema, nombre)), nombre
+    assert len(set(tema.COLORES_PLANES)) == 3
+
+
+def test_el_logo_reparte_el_pino_entre_el_verde_y_la_llama():
+    svg = tema.logo_svg(40)
+    assert svg.startswith("<svg") and 'width="40"' in svg
+    assert tema.BOSQUE in svg and tema.LLAMA in svg
+    assert svg.count("<polygon") == 3 + 2 and "clipPath" in svg
+
+
+def test_dos_logos_en_la_misma_pagina_no_repiten_identificadores():
+    ids = lambda svg: set(re.findall(r'id="([^"]+)"', svg))  # noqa: E731
+    assert not ids(tema.logo_svg(prefijo="a")) & ids(tema.logo_svg(prefijo="b"))
+
+
+def test_el_icono_de_la_pagina_lleva_las_dos_mitades_del_pino():
+    icono = tema.icono_pagina()
+    assert icono.size == (128, 128) and icono.mode == "RGBA"
+    centro = icono.getpixel((71, 40))
+    izquierda, derecha = icono.getpixel((40, 70)), icono.getpixel((88, 70))
+    assert centro[3] == 0  # la brecha entre las dos mitades queda transparente
+    assert izquierda[:3] == tuple(int(tema.BOSQUE[i : i + 2], 16) for i in (1, 3, 5))
+    assert derecha[:3] == tuple(int(tema.LLAMA[i : i + 2], 16) for i in (1, 3, 5))
+    assert icono.getpixel((2, 2))[3] == 0
+
+
+def test_las_opciones_de_streamlit_van_en_pares_y_con_la_paleta():
+    opciones = tema.opciones_streamlit()
+    pares = dict(zip(opciones[::2], opciones[1::2], strict=True))
+    assert pares["--theme.primaryColor"] == tema.BOSQUE
+    assert pares["--theme.backgroundColor"] == tema.PAPEL
+    assert all(clave.startswith("--theme.") for clave in pares)
+
+
+def test_la_hoja_de_estilos_solo_usa_colores_de_la_paleta_o_neutros():
+    css = tema.css()
+    assert "@import url" in css and "Fraunces" in css and "Inter" in css
+    permitidos = {c.lower() for c in _colores(open(tema.__file__, encoding="utf-8").read())}
+    permitidos |= {"#fff", "#ffffff"}
+    ajenos = {c.lower() for c in _colores(css)} - permitidos
+    assert ajenos <= {"#ece8db", "#e6eff7", "#163f63", "#5e3e00", "#f8e2e0", "#7a1812", "#17402e"}

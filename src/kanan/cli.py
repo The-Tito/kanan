@@ -19,6 +19,7 @@ from kanan.aplicacion.corrida import (
 )
 from kanan.config import cargar_config
 from kanan.dominio.fuentes import construir_mapa
+from kanan.interfaz.tema import opciones_streamlit
 from kanan.salidas import mapas
 
 
@@ -69,7 +70,7 @@ def _cmd_app(args: argparse.Namespace) -> int:
     # Solo escucha en esta máquina: la app no queda expuesta a la red local.
     orden = [sys.executable, "-m", "streamlit", "run", str(guion), "--server.port",
              str(args.puerto), "--server.address", "localhost",
-             "--browser.gatherUsageStats", "false"]  # fmt: skip
+             "--browser.gatherUsageStats", "false", *opciones_streamlit()]  # fmt: skip
     try:
         return subprocess.call(orden)
     except KeyboardInterrupt:
