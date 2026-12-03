@@ -1,18 +1,18 @@
 """Aplicación interactiva de Kanan.
 
-Se abre con ``kanan app``. Corre el algoritmo con los parámetros de la barra lateral y deja
-explorar el resultado sin generar archivos: comparación con los métodos de referencia, cada
-plan del frente de Pareto sobre el mapa, incendios simulados paso a paso y la evolución.
+Se abre con ``kanan app``. Guía la corrida en cuatro pasos (zona, configurar, resultado y
+explorar), corre el algoritmo con lo elegido y deja explorar el resultado sin generar archivos:
+comparación con los métodos de referencia, cada plan del frente de Pareto sobre el mapa, incendios
+simulados paso a paso y la evolución del algoritmo.
 
-Esta capa no calcula nada propio: llama a ``aplicacion.corrida`` y dibuja con ``salidas``.
+Esta capa no calcula nada propio: llama a ``aplicacion.corrida`` y dibuja con ``salidas``. Lo que
+la persona elige vive en el estado de la sesión y ``interfaz.estado`` lo convierte en ``Config``.
 """
 
 from __future__ import annotations
 
 import csv
 import io
-import time
-from dataclasses import replace
 
 import altair as alt
 import matplotlib.pyplot as plt
@@ -22,7 +22,6 @@ import streamlit as st
 
 from kanan.aplicacion.corrida import (
     AL_AZAR,
-    DESCRIPCIONES,
     SIN_BRECHAS,
     ResultadoCorrida,
     ejecutar,
@@ -34,27 +33,48 @@ from kanan.dominio.capas import aviso_poco_valor
 from kanan.dominio.fuentes import construir_mapa
 from kanan.dominio.mapa import ErrorDeMapa
 from kanan.dominio.mapa_inegi import ZONAS_CHIAPAS
-from kanan.interfaz import tema
+from kanan.interfaz import estado, tema
+from kanan.interfaz.estado import (
+    ESTILOS_MAPA,
+    FUENTES_MAPA,
+    OTRA_ZONA,
+    PREAJUSTES,
+    VISTAS_EXPLORAR,
+)
 from kanan.interfaz.selector_zona import leer_eleccion, selector_zona
 from kanan.optimizacion.aptitud import AREA, COSTO, ETIQUETAS, OBJETIVOS
-from kanan.optimizacion.seleccion import MENOR_AREA, NOMBRES
+from kanan.optimizacion.seleccion import EQUILIBRADO, MENOR_AREA, MENOR_COSTO
 from kanan.salidas import estilo, graficas, mapas, tablas
 from kanan.salidas.reporte import vista_de_zona
 
-PREAJUSTES = {
-    "Rápida (unos 10 s)": {"poblacion": 40, "generaciones": 40, "entrenamiento": 100,
-                           "prueba": 200, "azar": 10, "busqueda": False},
-    "Completa (cerca de 1 min)": {"poblacion": 100, "generaciones": 200, "entrenamiento": 300,
-                                  "prueba": 500, "azar": 30, "busqueda": True},
-}  # fmt: skip
 # Pausa en segundos entre cuadros al reproducir un incendio. (Comentario y no cadena suelta:
 # Streamlit muestra en la página las cadenas sueltas del guion.)
-VELOCIDADES = {"Lenta": 0.35, "Normal": 0.12, "Rápida": 0.0}
+VELOCIDADES = {"Lenta": 0.35, "Normal": 0.12, "Rápida": 0.05}
 MAX_CUADROS_REPRODUCCION = 60
-FUENTES_MAPA = {"Sintético": "sintetico", "INEGI (Chiapas)": "inegi"}
-OTRA_ZONA = "Otra (coordenadas)"
+MAX_CORRIDAS_GUARDADAS = 6
 OTRO_PLAN = "Otro plan del frente"
 SELECCIONADO = "Seleccionado"
+
+PASOS = (("zona", "Zona"), ("configurar", "Configurar"),
+         ("resultado", "Resultado"), ("explorar", "Explorar"))  # fmt: skip
+NUMEROS_DE_PASO = "①②③④"
+
+# Los tres planes de Kanan con el nombre y la frase que la persona ve (en el orden de las
+# tarjetas). Las claves y los nombres técnicos siguen siendo los del algoritmo.
+NOMBRES_VISTA = {MENOR_AREA: "Más protección", EQUILIBRADO: "Más equilibrado",
+                 MENOR_COSTO: "Más barato"}  # fmt: skip
+FRASES_PLAN = {
+    MENOR_AREA: "Cuando proteger el bosque importa más que cuánto se gasta.",
+    EQUILIBRADO: "Un punto medio: protege lo importante sin llegar al gasto máximo.",
+    MENOR_COSTO: "Cuando importa gastar y desmontar lo menos posible.",
+}
+ORDEN_TARJETAS = (MENOR_AREA, EQUILIBRADO, MENOR_COSTO)
+ETAPAS_CORRIDA = (
+    "Mapa de la zona listo",
+    "Incendios de entrenamiento generados",
+    "Evolucionando los planes de brechas",
+    "Probando contra incendios nuevos y comparando con otros métodos",
+)
 
 
 def mostrar(figura) -> None:
@@ -71,227 +91,450 @@ def a_csv(filas: list[tablas.Fila]) -> str:
     return salida.getvalue()
 
 
+def clave_de_plan(nombre_metodo: str, resultado: ResultadoCorrida) -> str | None:
+    """Clave del plan de Kanan que lleva ese nombre en la comparación (None si es otro método)."""
+    return next((c for c in resultado.elegidos if nombre_kanan(c) == nombre_metodo), None)
+
+
+def nombre_visible(nombre_metodo: str, resultado: ResultadoCorrida) -> str:
+    """El nombre de un método en la comparación, con los planes de Kanan en lenguaje de la app."""
+    clave = clave_de_plan(nombre_metodo, resultado)
+    return nombre_metodo if clave is None else f"Kanan · {NOMBRES_VISTA[clave].lower()}"
+
+
+def colores_de_planes(resultado: ResultadoCorrida) -> dict[str, str]:
+    return dict(zip(resultado.elegidos, estilo.COLORES_PLANES, strict=True))
+
+
+# --- Navegación y estado ----------------------------------------------------------------
+
+
+def ir_a(paso: str) -> None:
+    st.session_state["paso"] = paso
+
+
+def pedir_ejecucion() -> None:
+    st.session_state["ejecutando"] = True
+    st.session_state["error_corrida"] = None
+
+
+def olvidar_corrida_mostrada() -> None:
+    for clave in ("plan", "plan_pendiente", "ultimo_clic", "reproduciendo"):
+        st.session_state.pop(clave, None)
+    st.session_state["cache"] = {}
+
+
 def borrar_resultados() -> None:
     """Olvida la corrida mostrada, para empezar de cero con otra zona o configuración."""
-    for clave in ("resultado", "cache", "plan", "plan_pendiente", "ultimo_clic", "seccion"):
+    olvidar_corrida_mostrada()
+    for clave in ("resultado", "cache", "corrida_actual"):
         st.session_state.pop(clave, None)
+    st.session_state["paso"] = "zona"
 
 
-# --- Barra lateral ----------------------------------------------------------------------
+def ir_al_plan(indice: int) -> None:
+    """Abre un plan en «Explorar» (se ejecuta antes de dibujar la página)."""
+    st.session_state["plan"] = indice
+    st.session_state["explorar_vista"] = VISTAS_EXPLORAR[0]
+    st.session_state["paso"] = "explorar"
 
 
-def barra_lateral() -> tuple[Config, bool]:
-    """Entradas del sistema. Devuelve la configuración y si se pidió ejecutar."""
-    base = Config()
-    with st.sidebar:
-        st.markdown('<p class="k-panel-titulo">Tu corrida</p>', unsafe_allow_html=True)
-        st.caption("Lo básico está a la vista; los ajustes del algoritmo, en «Avanzado».")
-        nombre = st.radio("Tamaño de la corrida", list(PREAJUSTES), key="preajuste")
-        pre = PREAJUSTES[nombre]
-        n = list(PREAJUSTES).index(nombre)  # cambia las claves para reiniciar los campos
-        pulsado = st.button("Ejecutar", type="primary", width="stretch", key="ejecutar")
-        if "resultado" in st.session_state:
-            st.button("Borrar resultados", width="stretch", key="borrar",
-                      on_click=borrar_resultados)  # fmt: skip
+def elegir_plan(indice: int) -> None:
+    st.session_state["plan"] = indice
 
-        with st.expander("Mapa", expanded=True):
-            fuente = FUENTES_MAPA[st.radio("Fuente del mapa", list(FUENTES_MAPA),
-                                           key="fuente_mapa")]  # fmt: skip
-            mapa_config = base.mapa
-            if fuente == "inegi":
-                zona = st.selectbox("Zona de Chiapas", [*ZONAS_CHIAPAS, OTRA_ZONA], key="zona")
-                lon0, lat0 = ZONAS_CHIAPAS.get(zona, (base.mapa.longitud, base.mapa.latitud))
-                # El valor inicial va en el estado y no en ``value``: el mapa también lo cambia.
-                st.session_state.setdefault(f"longitud-{zona}", lon0)
-                st.session_state.setdefault(f"latitud-{zona}", lat0)
-                longitud = st.number_input("Longitud (centro)", -94.14, -90.37, step=0.01,
-                                           format="%.4f", key=f"longitud-{zona}")  # fmt: skip
-                latitud = st.number_input("Latitud (centro)", 14.53, 17.98, step=0.01,
-                                          format="%.4f", key=f"latitud-{zona}")  # fmt: skip
-                st.caption("Datos de INEGI de una zona de 8 × 8 km; la primera consulta de "
-                           "cada zona necesita internet.")  # fmt: skip
-                mapa_config = replace(base.mapa, tipo="inegi", longitud=float(longitud),
-                                      latitud=float(latitud))  # fmt: skip
-            else:
-                semilla_mapa = st.number_input("Semilla del mapa", 0, 999_999, base.mapa.semilla,
-                                               key="semilla_mapa")  # fmt: skip
-                mapa_config = replace(base.mapa, semilla=int(semilla_mapa))
 
-        with st.expander("Brechas y presupuesto", expanded=True):
-            presupuesto = st.number_input("Presupuesto (pesos)", 50_000, 2_000_000,
-                                          int(base.brechas.presupuesto), 25_000,
-                                          key="presupuesto")  # fmt: skip
-            k = st.slider("Número de brechas (K)", 2, 16, base.brechas.k, key="k")
-            lon_min, lon_max = st.slider(
-                "Longitud de cada brecha (m)", 100, 5000,
-                (int(base.brechas.longitud_min_m), int(base.brechas.longitud_max_m)), 100,
-                key="longitud",
-            )  # fmt: skip
-        with st.expander("Viento y fuego", expanded=True):
-            vel_min, vel_max = st.slider(
-                "Velocidad del viento (m/s)", 0.0, 20.0,
-                (base.escenarios.viento_vel_min, base.escenarios.viento_vel_max), 0.5,
-                key="viento_vel",
-            )  # fmt: skip
-            dir_min = st.slider("Viento hacia: desde (azimut °)", 0, 360,
-                                int(base.escenarios.viento_dir_min), 5, key="dir_min")  # fmt: skip
-            dir_max = st.slider("Viento hacia: hasta (azimut °)", 0, 360,
-                                int(base.escenarios.viento_dir_max), 5, key="dir_max")  # fmt: skip
+def guardar_corrida(resultado: ResultadoCorrida) -> None:
+    """La corrida queda en el historial de la sesión y pasa a ser la que se muestra."""
+    historial = st.session_state.setdefault("historial", [])
+    numero = st.session_state.get("siguiente_corrida", 0) + 1
+    st.session_state["siguiente_corrida"] = numero
+    historial.append({"id": numero, "nombre": f"Corrida {numero}", "resultado": resultado})
+    del historial[:-MAX_CORRIDAS_GUARDADAS]
+    olvidar_corrida_mostrada()
+    st.session_state["corrida_actual"] = numero
+    st.session_state["resultado"] = resultado
+
+
+def abrir_corrida(numero: int) -> None:
+    for corrida in st.session_state.get("historial", []):
+        if corrida["id"] == numero:
+            olvidar_corrida_mostrada()
+            st.session_state["resultado"] = corrida["resultado"]
+            st.session_state["corrida_actual"] = numero
+            st.session_state["paso"] = "resultado"
+
+
+def cabecera(paso: str, hay_resultado: bool, n_corridas: int, bloqueada: bool = False) -> None:
+    """Logo, los cuatro pasos y el acceso a las corridas; queda fija al bajar por la página."""
+    ids = [p for p, _ in PASOS]
+    activo = ids.index(paso) if paso in ids else None
+    with st.container(key="cabecera"):
+        columnas = st.columns([1.3, 1, 1.15, 1.1, 1.05, 0.25, 1.25], vertical_alignment="center")
+        columnas[0].markdown(tema.marca_html(), unsafe_allow_html=True)
+        for columna, (i, (id_paso, nombre)) in zip(columnas[1:5], enumerate(PASOS), strict=True):
+            hecho = (activo is not None and i < activo) or (hay_resultado and i < 2 and i != activo)
+            situacion = "activo" if i == activo else "hecho" if hecho else "pendiente"
+            marca = "✓" if hecho else NUMEROS_DE_PASO[i]
+            columna.button(f"{marca} {nombre}", key=f"nav-{situacion}-{id_paso}",
+                           on_click=ir_a, args=(id_paso,), width="stretch",
+                           disabled=bloqueada or (i >= 2 and not hay_resultado))  # fmt: skip
+        etiqueta = f"Corridas · {n_corridas}" if n_corridas else "Corridas"
+        columnas[6].button(etiqueta, key="nav-corridas", on_click=ir_a, args=("corridas",),
+                           width="stretch", disabled=bloqueada or not n_corridas)  # fmt: skip
+
+
+def aviso_de_cambios(resultado: ResultadoCorrida, config: Config) -> None:
+    """Avisa cuando lo elegido ya no corresponde a la corrida que se está viendo."""
+    frases = estado.cambios_pendientes(resultado.sistema.config, config)
+    if not frases:
+        return
+    texto = "**Cambios sin ejecutar.** "
+    if resultado.sistema.config.mapa != config.mapa:
+        texto += "Estos resultados son de otro mapa que el elegido ahora. "
+    texto += f"Cambiaste {', '.join(frases)}. Lo que ves corresponde a la corrida anterior."
+    with st.container(key="aviso-cambios"):
+        st.warning(texto)
+        st.button("Actualizar resultado", key="actualizar", on_click=pedir_ejecucion,
+                  type="primary")  # fmt: skip
+
+
+def selector_estilo_mapa() -> bool:
+    """Cuadrícula (el dibujo de siempre) o Suave (la misma información, más estética).
+
+    Devuelve ``True`` si se eligió Suave. Solo cambia cómo se pinta: las cifras salen de celdas.
+    """
+    st.radio("Vista del mapa", ESTILOS_MAPA, key="estilo_mapa", horizontal=True)
+    suave = st.session_state["estilo_mapa"] == "Suave"
+    if suave:
+        st.caption("Vista ilustrativa de las mismas celdas: el cálculo usa celdas de 100 m.")
+    return suave
+
+
+# --- Paso 1: zona -----------------------------------------------------------------------
+
+
+@st.cache_resource(show_spinner="Cargando el mapa…")
+def mapa_de(config_mapa: ConfigMapa):
+    """El mapa se arma una vez por configuración; con INEGI evita repetir las consultas."""
+    return construir_mapa(config_mapa)
+
+
+def elegir_zona_en_el_mapa() -> None:
+    """Pasa lo elegido en el mapa a los campos de la zona (se ejecuta antes de dibujar)."""
+    eleccion = leer_eleccion(st.session_state.get("selector_zona"), Config().mapa)
+    if eleccion is None:
+        return
+    longitud, latitud, zona = eleccion
+    if zona not in ZONAS_CHIAPAS:
+        zona = OTRA_ZONA
+    else:
+        longitud, latitud = ZONAS_CHIAPAS[zona]
+    st.session_state["zona"] = zona
+    st.session_state[f"longitud-{zona}"] = longitud
+    st.session_state[f"latitud-{zona}"] = latitud
+
+
+def controles_de_zona(config: Config) -> None:
+    """Fuente del mapa y, con INEGI, el mapa de Chiapas donde se elige la zona con un clic."""
+    st.radio("Fuente del mapa", list(FUENTES_MAPA), key="fuente_mapa", horizontal=True)
+    if config.mapa.tipo != "inegi":
+        st.columns([1, 3])[0].number_input("Semilla del mapa", 0, 999_999, key="semilla_mapa",
+                                           help="Cambia el mapa sintético que se genera.")  # fmt: skip
+        return
+    selector_zona(config.mapa, ZONAS_CHIAPAS, key="selector_zona",
+                  on_change=elegir_zona_en_el_mapa)  # fmt: skip
+    st.caption("El rectángulo rojo es la zona de estudio (8 × 8 km). Haz clic en el mapa o en una "
+               "zona de ejemplo (círculos azules) para moverla; el contorno verde es el límite de "
+               "Chiapas. El mapa de fondo es de OpenStreetMap y necesita internet.")  # fmt: skip
+    izquierda, centro, derecha = st.columns([2, 1, 1])
+    zona = izquierda.selectbox("Zona de Chiapas", [*ZONAS_CHIAPAS, OTRA_ZONA], key="zona")
+    centro.number_input("Longitud (centro)", -94.14, -90.37, step=0.01, format="%.4f",
+                        key=f"longitud-{zona}")  # fmt: skip
+    derecha.number_input("Latitud (centro)", 14.53, 17.98, step=0.01, format="%.4f",
+                         key=f"latitud-{zona}")  # fmt: skip
+    st.caption("Datos de INEGI de una zona de 8 × 8 km; la primera consulta de cada zona "
+               "necesita internet.")  # fmt: skip
+
+
+def vista_de_la_zona(config: Config) -> None:
+    """El mapa de la zona elegida, su riesgo de ignición y la imagen satelital."""
+    try:
+        mapa = mapa_de(config.mapa)
+    except (ErrorDeMapa, ValueError) as error:
+        st.error(f"No se pudo preparar el mapa: {error}")
+        return
+    suave = selector_estilo_mapa()
+    if mapa.origen == "inegi":
+        st.caption("El algoritmo trabaja sobre esta zona de Chiapas con datos de INEGI. Los "
+                   "tipos de vegetación son una asignación aproximada a los del catálogo; los "
+                   "ríos son solo las corrientes perennes de escala 1:250 000.")  # fmt: skip
+        aviso = aviso_poco_valor(mapa.zona_valor)
+        if aviso:
+            st.warning(aviso)
+    else:
+        st.caption("El algoritmo trabaja sobre este mapa sintético, con los rasgos de "
+                   "La Sepultura.")  # fmt: skip
+    izquierda, derecha = st.columns(2)
+    with izquierda:
+        mostrar(mapas.figura_mapa(mapa, None, suave=suave))
+    with derecha:
+        mostrar(mapas.figura_riesgo(mapa, suave=suave))
+    nombre, vista, enlace, calcula_sobre_ella = vista_de_zona(config.mapa)
+    st.subheader("La zona real")
+    st.caption(f"{nombre}, en Google Maps. "
+               + ("Es la misma zona sobre la que se calcula. " if calcula_sobre_ella
+                  else "Solo es referencia visual: no se calcula sobre este terreno. ")
+               + f"Requiere internet; [abrir en Google Maps]({enlace}).")  # fmt: skip
+    st.iframe(vista, height=460)
+
+
+def pagina_zona(config: Config) -> None:
+    st.markdown(tema.portada_html(
+        "Paso 1 de 4 · Zona", "Dónde abrir las brechas cortafuego",
+        "Kanan propone dónde abrir brechas con un presupuesto limitado y las prueba contra "
+        "cientos de incendios simulados. Empieza eligiendo la zona que quieres proteger.",
+    ), unsafe_allow_html=True)  # fmt: skip
+    controles_de_zona(config)
+    st.button("Continuar a Configurar →", key="continuar-configurar", type="primary",
+              on_click=ir_a, args=("configurar",))  # fmt: skip
+    vista_de_la_zona(config)
+
+
+# --- Paso 2: configurar -----------------------------------------------------------------
+
+
+def resumen_de_corrida(config: Config) -> list[tuple[str, str]]:
+    zona = (st.session_state["zona"] if config.mapa.tipo == "inegi"
+            else f"Mapa sintético (semilla {config.mapa.semilla})")  # fmt: skip
+    b, e = config.brechas, config.escenarios
+    return [
+        ("Zona", zona),
+        ("Presupuesto", f"${b.presupuesto:,.0f}"),
+        ("Brechas", f"{b.k} · {b.longitud_min_m:,.0f}–{b.longitud_max_m:,.0f} m"),
+        ("Viento", f"{e.viento_vel_min:g}–{e.viento_vel_max:g} m/s · "
+                   f"{e.viento_dir_min:.0f}–{e.viento_dir_max:.0f}°"),
+    ]  # fmt: skip
+
+
+def pagina_configurar(config: Config) -> None:
+    n = estado.indice_preajuste(st.session_state)
+    st.markdown(tema.portada_html(
+        "Paso 2 de 4 · Configurar", "Configura la corrida",
+        "Lo básico está a la vista. Los ajustes del algoritmo están plegados: los valores por "
+        "omisión funcionan bien.",
+    ), unsafe_allow_html=True)  # fmt: skip
+    if st.session_state.get("error_corrida"):
+        st.error(st.session_state["error_corrida"])
+    principal, lateral = st.columns([2, 1])
+    with principal:
+        with st.container(key="tarjeta-presupuesto"):
+            st.subheader("Presupuesto y brechas")
+            st.caption("Cuánto puedes gastar y de qué tamaño pueden ser las brechas.")
+            st.number_input("Presupuesto (pesos)", 50_000, 2_000_000, step=25_000,
+                            key="presupuesto")  # fmt: skip
+            st.slider("Número de brechas (K)", 2, 16, key="k")
+            st.slider("Longitud de cada brecha (m)", 100, 5000, step=100, key="longitud")
+        with st.container(key="tarjeta-viento"):
+            st.subheader("Viento y fuego")
+            st.caption("Kanan simula incendios con viento dentro de este rango.")
+            st.slider("Velocidad del viento (m/s)", 0.0, 20.0, step=0.5, key="viento_vel",
+                      help="Rango de la velocidad del viento en los incendios simulados.")  # fmt: skip
+            desde, hasta = st.columns(2)
+            desde.slider("Sopla desde (azimut °)", 0, 360, step=5, key="dir_min",
+                         help="El azimut cuenta los grados desde el norte: 0° es norte, 90° es "
+                         "este, 180° sur y 270° oeste.")  # fmt: skip
+            hasta.slider("Hasta (azimut °)", 0, 360, step=5, key="dir_max")
             st.caption("0° es norte y 90° es este. El rango puede cruzar el norte.")
-        with st.expander("Avanzado"):
-            st.markdown("**Simulación**")
-            duracion = st.slider("Duración máxima del incendio (pasos)", 10, 120,
-                                 base.fuego.duracion_max, key="duracion")  # fmt: skip
-            st.markdown("**Algoritmo genético**")
-            poblacion = st.number_input("Población (par)", 4, 400, pre["poblacion"], 2,
-                                        key=f"poblacion-{n}")  # fmt: skip
-            generaciones = st.number_input("Generaciones", 1, 1000, pre["generaciones"], 10,
-                                           key=f"generaciones-{n}")  # fmt: skip
-            entrenamiento = st.number_input("Escenarios de entrenamiento", 5, 1000,
-                                            pre["entrenamiento"], 10,
-                                            key=f"entrenamiento-{n}")  # fmt: skip
-            prueba = st.number_input("Escenarios de prueba", 5, 2000, pre["prueba"], 50,
-                                     key=f"prueba-{n}")  # fmt: skip
-            semilla = st.number_input("Semilla", 0, 999_999, base.ag.semilla, key="semilla")
-            busqueda = st.checkbox(
-                "Comparar con búsqueda aleatoria", pre["busqueda"], key=f"busqueda-{n}",
-                help="Repite todas las evaluaciones del algoritmo con planes al azar; "
-                "duplica el tiempo.",
-            )
-
-    config = replace(
-        base,
-        mapa=mapa_config,
-        brechas=replace(base.brechas, presupuesto=float(presupuesto), k=int(k),
-                        longitud_min_m=float(lon_min), longitud_max_m=float(lon_max)),
-        fuego=replace(base.fuego, duracion_max=int(duracion)),
-        escenarios=replace(base.escenarios, viento_vel_min=vel_min, viento_vel_max=vel_max,
-                           viento_dir_min=float(dir_min), viento_dir_max=float(dir_max),
-                           n_entrenamiento=int(entrenamiento), n_prueba=int(prueba)),
-        ag=replace(base.ag, poblacion=int(poblacion), generaciones=int(generaciones),
-                   semilla=int(semilla)),
-        validacion=replace(base.validacion, n_planes_azar=pre["azar"],
-                           busqueda_aleatoria=busqueda),
-    )  # fmt: skip
-    return config, pulsado
+            st.slider("Duración máxima del incendio (pasos)", 10, 120, key="duracion")
+        with st.expander("Avanzado: algoritmo genético"):
+            st.caption("El algoritmo genético va mejorando un conjunto de planes de brechas. Los "
+                       "valores por omisión funcionan bien.")  # fmt: skip
+            st.number_input("Población (par)", 4, 400, step=2, key=f"poblacion-{n}",
+                            help="Cuántos planes compiten en cada generación.")  # fmt: skip
+            st.number_input("Generaciones", 1, 1000, step=10, key=f"generaciones-{n}",
+                            help="Cuántas veces se renueva el conjunto de planes.")  # fmt: skip
+            st.number_input("Escenarios de entrenamiento", 5, 1000, step=10,
+                            key=f"entrenamiento-{n}",
+                            help="Incendios simulados con los que el algoritmo aprende.")  # fmt: skip
+            st.number_input("Escenarios de prueba", 5, 2000, step=50, key=f"prueba-{n}",
+                            help="Incendios que el algoritmo nunca vio, para medir cada plan.")  # fmt: skip
+            st.number_input("Semilla", 0, 999_999, key="semilla",
+                            help="Con la misma semilla se repite la misma corrida.")  # fmt: skip
+    with lateral, st.container(key="tarjeta-tu-corrida"):
+        st.subheader("Tu corrida")
+        st.radio("Tamaño de la corrida", list(PREAJUSTES), key="preajuste", horizontal=True)
+        st.markdown(tema.resumen_html(resumen_de_corrida(config)), unsafe_allow_html=True)
+        e = config.escenarios
+        st.caption(f"Kanan aprende con {e.n_entrenamiento} incendios y se examina con "
+                   f"{e.n_prueba} que nunca vio.")  # fmt: skip
+        st.checkbox("Comparar también con búsqueda aleatoria", key=f"busqueda-{n}",
+                    help="Repite todas las evaluaciones del algoritmo con planes al azar; "
+                    "duplica el tiempo.")  # fmt: skip
+        st.button("Ejecutar", type="primary", width="stretch", key="ejecutar",
+                  on_click=pedir_ejecucion)  # fmt: skip
+        tiempo = list(PREAJUSTES)[n].split("(", 1)[-1].rstrip(")")
+        st.caption(f"Tiempo estimado: {tiempo}. Es un prototipo de apoyo a la decisión, no una "
+                   "recomendación operativa.")  # fmt: skip
 
 
-def correr(config: Config) -> ResultadoCorrida | None:
+# --- Ejecución --------------------------------------------------------------------------
+
+
+def pantalla_ejecutando(config: Config) -> None:
+    """Corre el algoritmo mostrando en qué etapa va. Al terminar abre el resultado."""
     try:
         config.validar()
     except ValueError as error:
-        st.error(f"Configuración no válida: {error}")
-        return None
+        st.session_state.update(ejecutando=False, paso="configurar",
+                                error_corrida=f"Configuración no válida: {error}")  # fmt: skip
+        st.rerun()
+    tamano = list(PREAJUSTES)[estado.indice_preajuste(st.session_state)].lower()
+    st.markdown(tema.portada_html(
+        "Ejecutando", "Kanan está buscando los mejores planes",
+        f"Cada plan se prueba contra cientos de incendios simulados. Corrida {tamano}.",
+    ), unsafe_allow_html=True)  # fmt: skip
     barra = st.progress(0.0, text="Preparando el simulador…")
+    etapas = st.empty()
+    etapa = {"actual": 0}
+
+    def pintar_etapas(nueva: int) -> None:
+        etapa["actual"] = nueva
+        etapas.markdown(tema.etapas_html(ETAPAS_CORRIDA, nueva), unsafe_allow_html=True)
+
+    pintar_etapas(0)
 
     def progreso(generacion: int, total: int) -> None:
+        if etapa["actual"] < 2:
+            pintar_etapas(2)
         barra.progress(0.8 * generacion / total, text=f"Generación {generacion} de {total}")
 
     def avisar(mensaje: str) -> None:
-        if mensaje.startswith("Validando"):
+        if mensaje.startswith("Optimizando"):
+            pintar_etapas(1)
+        elif mensaje.startswith("Validando"):
+            pintar_etapas(3)
             barra.progress(0.85, text=f"{mensaje}…")
 
     try:
         resultado = ejecutar(config, avisar, progreso)
     except (ErrorDeMapa, ValueError) as error:
-        barra.empty()
-        st.error(f"No se pudo preparar el mapa: {error}")
-        return None
-    barra.empty()
-    return resultado
+        st.session_state.update(ejecutando=False, paso="configurar",
+                                error_corrida=f"No se pudo preparar el mapa: {error}")  # fmt: skip
+        st.rerun()
+    guardar_corrida(resultado)
+    st.session_state.update(ejecutando=False, paso="resultado")
+    st.rerun()
 
 
-# --- Pestañas ---------------------------------------------------------------------------
+# --- Paso 3: resultado ------------------------------------------------------------------
 
 
-def ir_al_plan(indice: int) -> None:
-    """Abre un plan en «Explorar planes» (se ejecuta antes de dibujar la página)."""
-    st.session_state["plan"] = indice
-    st.session_state["seccion"] = "Explorar planes"
-
-
-def pestana_resultado(resultado: ResultadoCorrida) -> None:
-    config = resultado.sistema.config
+def pagina_resultado(resultado: ResultadoCorrida, config: Config) -> None:
+    corrida = resultado.sistema.config
     base = resultado.metodo(SIN_BRECHAS)
     azar = resultado.metodo(AL_AZAR)
     mejor = resultado.metodo(nombre_kanan(MENOR_AREA))
     entrenamiento = resultado.frente_objetivos[resultado.elegidos[MENOR_AREA], AREA]
-    colores = dict(zip(resultado.elegidos, estilo.COLORES_PLANES, strict=True))
-    origen = "INEGI · Chiapas" if config.mapa.tipo == "inegi" else "Mapa sintético"
-    contexto = (f"{origen} · ${config.brechas.presupuesto:,.0f} · "
-                f"{config.brechas.k} brechas")  # fmt: skip
+    colores = colores_de_planes(resultado)
+    aviso_de_cambios(resultado, config)
+
+    numero = st.session_state.get("corrida_actual")
+    origen = "INEGI · Chiapas" if corrida.mapa.tipo == "inegi" else "Mapa sintético"
+    contexto = (f"{f'Corrida {numero} · ' if numero else ''}{origen} · "
+                f"${corrida.brechas.presupuesto:,.0f} · {corrida.brechas.k} brechas")  # fmt: skip
     reduccion = mejor.reduccion_frente_a(base)
+    n_prueba = len(resultado.sistema.prueba)
     if reduccion > 0:
-        titular = (f"Con el plan de menor área, arden {mejor.area_media:,.0f} ha en lugar de "
-                   f"{base.area_media:,.0f}")  # fmt: skip
-        texto = (f"Una reducción de {reduccion:.0%}, medida en {len(resultado.sistema.prueba)} "
-                 "incendios que el algoritmo nunca vio y con el mismo presupuesto para todos "
-                 "los métodos.")  # fmt: skip
+        titular = (f"Con el plan de más protección, arden {mejor.area_media:,.0f} ha en lugar "
+                   f"de {base.area_media:,.0f}")  # fmt: skip
+        texto = (f"Una reducción de {reduccion:.0%}, medida en {n_prueba} incendios que el "
+                 "algoritmo nunca vio y con el mismo presupuesto para todos los métodos.")  # fmt: skip
     else:
         titular = "En esta corrida las brechas no redujeron el área quemada"
-        texto = (f"Se midió en {len(resultado.sistema.prueba)} incendios que el algoritmo "
-                 "nunca vio.")  # fmt: skip
-    st.markdown(tema.portada_html(contexto, titular, texto), unsafe_allow_html=True)
+        texto = f"Se midió en {n_prueba} incendios que el algoritmo nunca vio."
+    cuerpo, acciones = st.columns([3, 1], vertical_alignment="bottom")
+    cuerpo.markdown(tema.portada_html(f"Paso 3 de 4 · {contexto}", titular, texto),
+                    unsafe_allow_html=True)  # fmt: skip
+    filas_comparacion = tablas.filas_comparacion(resultado.comparacion, base)
+    with acciones:
+        st.download_button("Descargar CSV", a_csv(filas_comparacion), "comparacion.csv",
+                           "text/csv", width="stretch")  # fmt: skip
+        st.button("Borrar resultados", width="stretch", key="borrar", on_click=borrar_resultados)
     if mejor.area_media >= azar.area_media:
         st.warning("En esta corrida Kanan no superó a las brechas al azar. Prueba con más "
                    "generaciones o más escenarios de entrenamiento.")  # fmt: skip
 
-    # Los tres planes que elige Kanan; cada tarjeta abre ese plan en «Explorar planes».
-    for columna, (clave, indice) in zip(st.columns(len(resultado.elegidos)),
-                                        resultado.elegidos.items(), strict=True):  # fmt: skip
+    for columna, clave in zip(st.columns(len(ORDEN_TARJETAS)), ORDEN_TARJETAS, strict=True):
+        indice = resultado.elegidos[clave]
         plan = resultado.metodo(nombre_kanan(clave))
         destacada = clave == MENOR_AREA
         with columna, st.container(key=f"tarjeta-{'destacada-' if destacada else ''}{clave}"):
             st.markdown(tema.tarjeta_plan_html(
-                NOMBRES[clave], colores[clave], DESCRIPCIONES[clave], plan.area_media,
+                NOMBRES_VISTA[clave], colores[clave], FRASES_PLAN[clave], plan.area_media,
                 plan.reduccion_frente_a(base), plan.costo_medio,
-                "Destacado" if destacada else None,
+                "Recomendado" if destacada else None,
             ), unsafe_allow_html=True)  # fmt: skip
             st.button("Ver este plan →", key=f"ver-{clave}", on_click=ir_al_plan,
                       args=(indice,), type="primary" if destacada else "secondary",
                       width="stretch")  # fmt: skip
 
-    filas = [(r.nombre, r.area_media, colores.get(clave_de(r.nombre, resultado), estilo.REFERENCIA))
-             for r in resultado.comparacion]  # fmt: skip
-    st.markdown(tema.barras_html("Área quemada por método",
-                                 "Hectáreas que arden en promedio en los incendios de prueba. "
-                                 "Menos es mejor.", filas), unsafe_allow_html=True)  # fmt: skip
+    # Primero los métodos de referencia y después los tres planes de Kanan, en el orden de las
+    # tarjetas.
+    orden = {nombre_kanan(c): i for i, c in enumerate(ORDEN_TARJETAS)}
+    comparados = sorted(resultado.comparacion, key=lambda r: orden.get(r.nombre, -1))
+    filas = [(nombre_visible(r.nombre, resultado), r.area_media,
+              colores.get(clave_de_plan(r.nombre, resultado), estilo.REFERENCIA))
+             for r in comparados]  # fmt: skip
+    nota = ("«Búsqueda aleatoria» prueba tantos planes al azar como evaluó Kanan. "
+            if any(r.nombre == "Búsqueda aleatoria" for r in resultado.comparacion) else "")
+    st.markdown(tema.barras_html(
+        "Área quemada por método",
+        f"Hectáreas que arden en promedio en los incendios de prueba. Menos es mejor. {nota}",
+        filas), unsafe_allow_html=True)  # fmt: skip
 
-    a, b, c, d = st.columns(4)
-    a.metric("Kanan (menor área)", f"{mejor.area_media:,.0f} ha",
-             f"{-mejor.reduccion_frente_a(base):.0%} vs. sin brechas", delta_color="inverse")  # fmt: skip
-    b.metric("Brechas al azar", f"{azar.area_media:,.0f} ha",
-             f"{-azar.reduccion_frente_a(base):.0%} vs. sin brechas", delta_color="inverse")  # fmt: skip
-    c.metric("Planes en el frente", len(resultado.frente_planes))
-    d.metric("Optimización", f"{resultado.segundos['optimizacion']:.1f} s")
-    d.caption(f"{resultado.ag.evaluaciones:,} planes evaluados")
-    st.caption(
-        f"Todos los métodos usan el mismo presupuesto y se miden en "
-        f"{len(resultado.sistema.prueba)} incendios que el algoritmo nunca vio. En los de "
-        f"entrenamiento, el mejor plan obtuvo {entrenamiento:,.0f} ha: la diferencia mide cuánto "
-        f"se ajustó a los incendios que vio."
-    )
-    with st.expander("Tabla y dispersión por escenario"):
-        st.dataframe(tablas.filas_comparacion(resultado.comparacion, base), width="stretch",
-                     hide_index=True)  # fmt: skip
+    st.subheader("Dónde van las brechas")
+    suave = selector_estilo_mapa()
+    plan_mapa = resultado.frente_planes[resultado.elegidos[MENOR_AREA]][None]
+    brechas = resultado.sistema.trazador.brechas(plan_mapa)[0]
+    izquierda, derecha = st.columns([1.4, 1], vertical_alignment="center")
+    with izquierda:
+        mostrar(mapas.figura_mapa(resultado.sistema.mapa, None, brechas,
+                                  "Plan de más protección", suave=suave))  # fmt: skip
+    with derecha:
+        st.button("Explorar este plan →", key="explorar-recomendado", type="primary",
+                  on_click=ir_al_plan, args=(resultado.elegidos[MENOR_AREA],))  # fmt: skip
+
+    with st.expander("Cifras de la corrida, tabla y dispersión por escenario"):
+        a, b, c, d = st.columns(4)
+        a.metric("Kanan (menor área)", f"{mejor.area_media:,.0f} ha",
+                 f"{-mejor.reduccion_frente_a(base):.0%} vs. sin brechas", delta_color="inverse")  # fmt: skip
+        b.metric("Brechas al azar", f"{azar.area_media:,.0f} ha",
+                 f"{-azar.reduccion_frente_a(base):.0%} vs. sin brechas", delta_color="inverse")  # fmt: skip
+        c.metric("Planes en el frente", len(resultado.frente_planes))
+        d.metric("Optimización", f"{resultado.segundos['optimizacion']:.1f} s")
+        d.caption(f"{resultado.ag.evaluaciones:,} planes evaluados")
+        st.dataframe(filas_comparacion, width="stretch", hide_index=True)
         mostrar(graficas.figura_comparacion(resultado.comparacion))
         mostrar(graficas.figura_cajas(resultado.comparacion))
+    st.caption(
+        f"Todos los métodos usan el mismo presupuesto y se miden en {n_prueba} incendios que el "
+        f"algoritmo nunca vio. En los de entrenamiento, el mejor plan obtuvo "
+        f"{entrenamiento:,.0f} ha: la diferencia mide cuánto se ajustó a los incendios que vio."
+    )
 
 
-def clave_de(nombre_metodo: str, resultado: ResultadoCorrida) -> str | None:
-    """Clave del plan de Kanan que lleva ese nombre en la comparación (None si es otro método)."""
-    return next((c for c in resultado.elegidos if nombre_kanan(c) == nombre_metodo), None)
+# --- Paso 4: explorar -------------------------------------------------------------------
 
 
 def grafica_frente(resultado: ResultadoCorrida, plan: int, eje_x: str, eje_y: str):
     """Frente de Pareto con selección por clic; devuelve el evento de Streamlit."""
-    colores = dict(zip(resultado.elegidos, estilo.COLORES_PLANES, strict=True))
-    por_indice = {i: NOMBRES[c] for c, i in resultado.elegidos.items()}
+    colores = colores_de_planes(resultado)
+    por_indice = {i: NOMBRES_VISTA[c] for c, i in resultado.elegidos.items()}
     datos = pd.DataFrame(resultado.frente_objetivos, columns=[ETIQUETAS[o] for o in OBJETIVOS])
     datos["plan"] = np.arange(len(datos))
     datos["grupo"] = [por_indice.get(i, OTRO_PLAN) for i in datos["plan"]]
     datos.loc[plan, "grupo"] = SELECCIONADO
-    dominio = [OTRO_PLAN, *(NOMBRES[c] for c in colores), SELECCIONADO]
+    dominio = [OTRO_PLAN, *(NOMBRES_VISTA[c] for c in colores), SELECCIONADO]
     rango = [estilo.REFERENCIA, *colores.values(), estilo.TINTA]
     clic = alt.selection_point(name="clic", fields=["plan"], on="click", empty=False)
     grafica = (
@@ -320,31 +563,25 @@ def grafica_frente(resultado: ResultadoCorrida, plan: int, eje_x: str, eje_y: st
                            theme=None)  # fmt: skip
 
 
-def elegir_plan(indice: int) -> None:
-    st.session_state["plan"] = indice
-
-
-def pestana_planes(resultado: ResultadoCorrida) -> None:
+def vista_planes(resultado: ResultadoCorrida) -> None:
     sistema = resultado.sistema
     mapa, trazador, simulador = sistema.mapa, sistema.trazador, sistema.simulador
     cache = st.session_state["cache"]
     n = len(resultado.frente_planes)
     st.session_state.setdefault("plan", resultado.elegidos[MENOR_AREA])
-
-    st.markdown(tema.portada_html(
-        "Explorar planes", f"Plan {int(st.session_state['plan'])} de {n - 1} del frente",
-        "Elige uno de los tres planes de Kanan, escribe otro número o haz clic en un punto de la "
-        "gráfica. El mapa, el incendio simulado y las cifras siguen al plan elegido.",
-    ), unsafe_allow_html=True)  # fmt: skip
     base = resultado.metodo(SIN_BRECHAS)
-    colores = dict(zip(resultado.elegidos, estilo.COLORES_PLANES, strict=True))
+    colores = colores_de_planes(resultado)
+
+    st.markdown("**Elige un plan** con las tarjetas, con el selector o haciendo clic en un punto "
+                "de la gráfica.")
     columnas = st.columns([1, 1, 1, 0.8])
-    for columna, (clave, indice) in zip(columnas, resultado.elegidos.items(), strict=False):
+    for columna, clave in zip(columnas, ORDEN_TARJETAS, strict=False):
+        indice = resultado.elegidos[clave]
         plan_k = resultado.metodo(nombre_kanan(clave))
         elegido = int(st.session_state["plan"]) == indice
         with columna, st.container(key=f"tarjeta-{'destacada-' if elegido else ''}{clave}"):
             st.markdown(tema.tarjeta_plan_html(
-                NOMBRES[clave], colores[clave], "", plan_k.area_media,
+                NOMBRES_VISTA[clave], colores[clave], "", plan_k.area_media,
                 plan_k.reduccion_frente_a(base), plan_k.costo_medio,
                 "Elegido" if elegido else None, compacta=True,
             ), unsafe_allow_html=True)  # fmt: skip
@@ -356,6 +593,9 @@ def pestana_planes(resultado: ResultadoCorrida) -> None:
 
     izquierda, derecha = st.columns([1.15, 1])
     with izquierda:
+        st.subheader("Todos los planes posibles")
+        st.caption("Cada punto es un plan del frente de Pareto. Haz clic en uno para verlo en "
+                   "el mapa.")  # fmt: skip
         ejes = st.columns(2)
         eje_x = ejes[0].selectbox("Eje horizontal", OBJETIVOS, 0, format_func=ETIQUETAS.get)
         eje_y = ejes[1].selectbox("Eje vertical", OBJETIVOS, 2, format_func=ETIQUETAS.get)
@@ -378,7 +618,9 @@ def pestana_planes(resultado: ResultadoCorrida) -> None:
     sin = cache["sin"]
 
     with derecha:
-        mostrar(mapas.figura_mapa(mapa, None, brechas, f"Plan {plan} de {n - 1}"))
+        st.subheader(f"Plan {plan} en el mapa")
+        suave = selector_estilo_mapa()
+        mostrar(mapas.figura_mapa(mapa, None, brechas, f"Plan {plan} de {n - 1}", suave=suave))
 
     en_prueba = medicion.objetivos()[0]
     reduccion = 1 - en_prueba[AREA] / sin.objetivos()[0][AREA]
@@ -388,16 +630,18 @@ def pestana_planes(resultado: ResultadoCorrida) -> None:
     b.metric("Valor afectado (prueba)", f"{en_prueba[1]:,.0f}")
     c.metric("Costo", f"${en_prueba[COSTO]:,.0f}")
     c.caption(f"{en_prueba[COSTO] / trazador.config.presupuesto:.0%} del presupuesto")
-    d.metric("Impacto ecológico", f"{en_prueba[3]:.2f} ha eq.")
-    with st.expander("Genes de las brechas de este plan"):
+    d.metric("Impacto ecológico", f"{en_prueba[3]:.2f} ha eq.",
+             help="Hectáreas equivalentes de vegetación que se desmontan al abrir las brechas.")  # fmt: skip
+    with st.expander("Ver genes de las brechas de este plan"):
         st.dataframe(tablas.filas_brechas(f"Plan {plan}", brechas), width="stretch",
                      hide_index=True)  # fmt: skip
 
-    st.subheader("Simular un incendio")
+    st.subheader("Mira un incendio, sin y con el plan")
+    st.caption("Los incendios van de los que más ayuda el plan a los que menos.")
     diferencia = sin.area_ha[0] - medicion.area_ha[0]
     orden = np.argsort(-diferencia)
     escenario = st.selectbox(
-        "Escenario de prueba (ordenados por cuánto ayuda el plan)",
+        "Escenario de prueba",
         orden.tolist(),
         format_func=lambda i: (
             f"#{i} · viento {sistema.prueba.viento_vel[i]:.0f} m/s hacia "
@@ -410,49 +654,55 @@ def pestana_planes(resultado: ResultadoCorrida) -> None:
     t_con = simulador.simular(mascara, sistema.prueba, escenario).t_ignicion
     ultimo = max(int(max(t_sin.max(), t_con.max())), 1)
     clave_paso = f"paso-{plan}-{escenario}"
+    reproduciendo = bool(st.session_state.get("reproduciendo"))
 
     def al_reproducir() -> None:
-        # La barra queda al final, donde termina la reproducción.
-        st.session_state[clave_paso] = ultimo
+        # Si la barra quedó al final, la reproducción empieza de nuevo.
+        st.session_state["reproduciendo"] = True
+        if st.session_state.get(clave_paso, ultimo) >= ultimo:
+            st.session_state[clave_paso] = 0
 
-    controles = st.columns([1.5, 1.2, 3.3])
-    reproducir = controles[0].button("▶ Reproducir", key=f"reproducir-{plan}-{escenario}",
-                                     on_click=al_reproducir, width="stretch")  # fmt: skip
-    velocidad = controles[1].selectbox("Velocidad", list(VELOCIDADES), 1, key="velocidad",
+    def al_pausar() -> None:
+        st.session_state["reproduciendo"] = False
+
+    controles = st.columns([1.5, 1.2, 3.3], vertical_alignment="center")
+    if reproduciendo:
+        controles[0].button("❚❚ Pausar", key=f"pausar-{plan}-{escenario}", on_click=al_pausar,
+                            width="stretch")  # fmt: skip
+    else:
+        controles[0].button("▶ Reproducir", key=f"reproducir-{plan}-{escenario}",
+                            on_click=al_reproducir, width="stretch")  # fmt: skip
+    velocidad = controles[1].selectbox("Velocidad", list(VELOCIDADES), key="velocidad",
                                        label_visibility="collapsed")  # fmt: skip
-    # El valor inicial va por el estado de sesión (no como argumento) porque el botón
-    # Reproducir también lo escribe ahí; Streamlit avisa si se mezclan ambas vías.
     st.session_state.setdefault(clave_paso, ultimo)
-    paso = controles[2].slider("Paso de la simulación", 0, ultimo, key=clave_paso,
-                               label_visibility="collapsed")  # fmt: skip
+    salto = max(1, -(-ultimo // MAX_CUADROS_REPRODUCCION))
+    intervalo = VELOCIDADES[velocidad] if reproduciendo else None
 
-    # La figura se arma una sola vez; al reproducir solo cambia la capa del fuego.
-    figura, ejes_fuego = plt.subplots(1, 2, figsize=(11, 5.2))
-    capas = []
-    paneles = ((ejes_fuego[0], t_sin, "Sin brechas", None),
-               (ejes_fuego[1], t_con, "Con el plan", brechas))  # fmt: skip
-    for ax, tiempos, _, plan_brechas in paneles:
-        mapas.dibujar_fondo(ax, mapa, alfa=0.75)
-        if plan_brechas is not None:
-            mapas.dibujar_brechas(ax, plan_brechas, numerar=False)
-        capas.append(ax.imshow(mapas._capa_fuego(tiempos, 0), extent=mapas._extension_km(mapa),
-                               interpolation="nearest", zorder=3))  # fmt: skip
-    lienzo = st.empty()
+    # Un fragmento con temporizador avanza un paso por tick sin bloquear la página; al pausar,
+    # la página se dibuja de nuevo y el temporizador desaparece.
+    @st.fragment(run_every=intervalo)
+    def reproductor() -> None:
+        if st.session_state.get("reproduciendo"):
+            actual = int(st.session_state[clave_paso])
+            if actual >= ultimo:
+                st.session_state["reproduciendo"] = False
+                st.rerun()
+            st.session_state[clave_paso] = min(ultimo, actual + salto)
+        paso = st.slider("Paso de la simulación", 0, ultimo, key=clave_paso)
+        figura, ejes_fuego = plt.subplots(1, 2, figsize=(11, 5.2))
+        paneles = ((ejes_fuego[0], t_sin, "Sin brechas", None),
+                   (ejes_fuego[1], t_con, "Con el plan", brechas))  # fmt: skip
+        for ax, tiempos, titulo, plan_brechas in paneles:
+            mapas.dibujar_fondo(ax, mapa, alfa=0.75, suave=suave)
+            if plan_brechas is not None:
+                mapas.dibujar_brechas(ax, plan_brechas, numerar=False)
+            ax.imshow(mapas._capa_fuego(tiempos, paso, suave), extent=mapas._extension_km(mapa),
+                      interpolation="bilinear" if suave else "nearest", zorder=3)  # fmt: skip
+            hectareas = ((tiempos >= 0) & (tiempos <= paso)).sum() * mapa.area_celda_ha
+            ax.set_title(f"{titulo} · {hectareas:,.0f} ha")
+        mostrar(figura)
 
-    def pintar(momento: int) -> None:
-        for capa, (ax, tiempos, titulo, _) in zip(capas, paneles, strict=True):
-            capa.set_data(mapas._capa_fuego(tiempos, momento))
-            hectareas = ((tiempos >= 0) & (tiempos <= momento)).sum() * mapa.area_celda_ha
-            ax.set_title(f"{titulo} · paso {momento} · {hectareas:,.0f} ha")
-        lienzo.pyplot(figura, width="stretch")
-
-    if reproducir:
-        salto = max(1, -(-ultimo // MAX_CUADROS_REPRODUCCION))
-        for momento in range(0, ultimo, salto):
-            pintar(momento)
-            time.sleep(VELOCIDADES[velocidad])
-    pintar(paso)
-    plt.close(figura)
+    reproductor()
 
     st.subheader("Probabilidad de quema")
     st.caption("Fracción de los escenarios de prueba en que arde cada celda.")
@@ -460,12 +710,12 @@ def pestana_planes(resultado: ResultadoCorrida) -> None:
         cache["prob_sin"] = simulador.probabilidad_quema(None, sistema.prueba)
     mostrar(mapas.figura_probabilidad(
         mapa, cache["prob_sin"], simulador.probabilidad_quema(mascara, sistema.prueba), brechas,
-        f"Plan {plan}",
+        f"Plan {plan}", suave=suave,
     ))  # fmt: skip
 
 
-def pestana_evolucion(resultado: ResultadoCorrida) -> None:
-    colores = dict(zip(resultado.elegidos, estilo.COLORES_PLANES, strict=True))
+def vista_evolucion(resultado: ResultadoCorrida) -> None:
+    colores = colores_de_planes(resultado)
     st.markdown(tema.portada_html(
         "Evolución", "Cómo fue mejorando el algoritmo, generación por generación",
         "Valores sobre los escenarios de entrenamiento: los incendios que el algoritmo sí vio.",
@@ -477,51 +727,11 @@ def pestana_evolucion(resultado: ResultadoCorrida) -> None:
     with derecha:
         mostrar(graficas.figura_pareto(
             resultado.frente_objetivos,
-            {NOMBRES[c]: (i, colores[c]) for c, i in resultado.elegidos.items()},
+            {NOMBRES_VISTA[c]: (i, colores[c]) for c, i in resultado.elegidos.items()},
         ))  # fmt: skip
 
 
-@st.cache_resource(show_spinner="Cargando el mapa…")
-def mapa_de(config_mapa: ConfigMapa):
-    """El mapa se arma una vez por configuración; con INEGI evita repetir las consultas."""
-    return construir_mapa(config_mapa)
-
-
-def pestana_zona(config: Config) -> None:
-    try:
-        mapa = mapa_de(config.mapa)
-    except (ErrorDeMapa, ValueError) as error:
-        st.error(f"No se pudo preparar el mapa: {error}")
-        return
-    origen = "Datos de INEGI" if mapa.origen == "inegi" else "Mapa sintético"
-    st.markdown(tema.portada_html(
-        "Zona de estudio", "La zona sobre la que trabaja el algoritmo", origen,
-    ), unsafe_allow_html=True)  # fmt: skip
-    if mapa.origen == "inegi":
-        st.caption("El algoritmo trabaja sobre esta zona de Chiapas con datos de INEGI. Los "
-                   "tipos de vegetación son una asignación aproximada a los del catálogo; los "
-                   "ríos son solo las corrientes perennes de escala 1:250 000.")  # fmt: skip
-        aviso = aviso_poco_valor(mapa.zona_valor)
-        if aviso:
-            st.warning(aviso)
-    else:
-        st.caption("El algoritmo trabaja sobre este mapa sintético, con los rasgos de "
-                   "La Sepultura.")  # fmt: skip
-    izquierda, derecha = st.columns(2)
-    with izquierda:
-        mostrar(mapas.figura_mapa(mapa, None))
-    with derecha:
-        mostrar(mapas.figura_riesgo(mapa))
-    nombre, vista, enlace, calcula_sobre_ella = vista_de_zona(config.mapa)
-    st.subheader("La zona real")
-    st.caption(f"{nombre}, en Google Maps. "
-               + ("Es la misma zona sobre la que se calcula. " if calcula_sobre_ella
-                  else "Solo es referencia visual: no se calcula sobre este terreno. ")
-               + f"Requiere internet; [abrir en Google Maps]({enlace}).")  # fmt: skip
-    st.iframe(vista, height=460)
-
-
-def pestana_datos(resultado: ResultadoCorrida) -> None:
+def vista_datos(resultado: ResultadoCorrida) -> None:
     st.markdown(tema.portada_html(
         "Datos", "Descarga lo que necesites",
         "Nada se guarda en disco: los archivos se generan al descargarlos.",
@@ -546,85 +756,136 @@ def pestana_datos(resultado: ResultadoCorrida) -> None:
     st.caption("Para el reporte HTML con animaciones: `kanan ejecutar --reporte`.")
 
 
-# --- Selector de zona en el mapa --------------------------------------------------------
+def pagina_explorar(resultado: ResultadoCorrida, config: Config) -> None:
+    aviso_de_cambios(resultado, config)
+    st.markdown(tema.portada_html(
+        "Paso 4 de 4 · Explorar", "Explora los planes de Kanan",
+        "Compara los planes, mira cómo avanza un incendio con y sin brechas y descarga los datos.",
+    ), unsafe_allow_html=True)  # fmt: skip
+    # Un selector con estado en lugar de st.tabs: la vista sobrevive a cada recarga (un clic en
+    # la gráfica recarga la página) y solo se dibuja la que está a la vista.
+    st.radio("Vista", VISTAS_EXPLORAR, key="explorar_vista", horizontal=True,
+             label_visibility="collapsed")  # fmt: skip
+    vistas = {"Planes": vista_planes, "Evolución": vista_evolucion, "Datos": vista_datos}
+    vistas[st.session_state["explorar_vista"]](resultado)
 
 
-def elegir_zona_en_el_mapa() -> None:
-    """Pasa lo elegido en el mapa a la barra lateral (se ejecuta antes de dibujar la página)."""
-    eleccion = leer_eleccion(st.session_state.get("selector_zona"), Config().mapa)
-    if eleccion is None:
+# --- Corridas guardadas -----------------------------------------------------------------
+
+
+def describir_corrida(resultado: ResultadoCorrida) -> str:
+    c = resultado.sistema.config
+    origen = "INEGI" if c.mapa.tipo == "inegi" else "Sintético"
+    tamano = "completa" if c.ag.generaciones >= 200 else "rápida"
+    return f"{origen} · {c.brechas.k} brechas · {tamano}"
+
+
+def cifras_de_corrida(resultado: ResultadoCorrida) -> dict[str, float]:
+    base = resultado.metodo(SIN_BRECHAS)
+    mejor = resultado.metodo(nombre_kanan(MENOR_AREA))
+    barato = resultado.metodo(nombre_kanan(MENOR_COSTO))
+    return {
+        "presupuesto": resultado.sistema.config.brechas.presupuesto,
+        "area": mejor.area_media,
+        "reduccion": mejor.reduccion_frente_a(base),
+        "costo_barato": barato.costo_medio,
+    }
+
+
+def pagina_corridas() -> None:
+    historial = st.session_state.get("historial", [])
+    actual = st.session_state.get("corrida_actual")
+    st.markdown(tema.portada_html(
+        "Corridas", "Tus corridas",
+        "Cada corrida queda guardada en esta sesión. Compara dos para ver qué cambió al mover "
+        "el presupuesto o la zona.",
+    ), unsafe_allow_html=True)  # fmt: skip
+    st.button("+ Nueva corrida", key="nueva-corrida", on_click=ir_a, args=("configurar",))
+    for corrida in reversed(historial):
+        cifras = cifras_de_corrida(corrida["resultado"])
+        with st.container(key=f"tarjeta-corrida-{corrida['id']}"):
+            izquierda, centro, derecha = st.columns([3, 2, 1], vertical_alignment="center")
+            marca = " · actual" if corrida["id"] == actual else ""
+            izquierda.markdown(f"**{corrida['nombre']}{marca}**  \n"
+                               f"{describir_corrida(corrida['resultado'])}")  # fmt: skip
+            centro.markdown(f"**{cifras['area']:,.0f} ha**  \n−{cifras['reduccion']:.1%} "
+                            "frente a sin brechas")  # fmt: skip
+            derecha.button("Abrir", key=f"abrir-{corrida['id']}", on_click=abrir_corrida,
+                           args=(corrida["id"],), width="stretch")  # fmt: skip
+    st.caption("Las corridas viven en esta sesión del navegador (se guardan hasta "
+               f"{MAX_CORRIDAS_GUARDADAS}). Si cierras la pestaña se pierden; descarga el CSV de "
+               "las que quieras conservar.")  # fmt: skip
+    if len(historial) < 2:
         return
-    longitud, latitud, zona = eleccion
-    if zona not in ZONAS_CHIAPAS:
-        zona = OTRA_ZONA
-    else:
-        longitud, latitud = ZONAS_CHIAPAS[zona]
-    st.session_state["zona"] = zona
-    st.session_state[f"longitud-{zona}"] = longitud
-    st.session_state[f"latitud-{zona}"] = latitud
-
-
-def seccion_selector_de_zona(config: Config, abierta: bool) -> None:
-    """Mapa de Chiapas donde se elige con un clic el centro de la zona de estudio."""
-    if config.mapa.tipo != "inegi":
-        return
-    with st.expander("Elegir la zona en el mapa", expanded=abierta):
-        selector_zona(config.mapa, ZONAS_CHIAPAS, key="selector_zona",
-                      on_change=elegir_zona_en_el_mapa)  # fmt: skip
-        st.caption("El rectángulo rojo es la zona de estudio (8 × 8 km). Haz clic en el mapa "
-                   "o en una zona de ejemplo (círculos azules) para moverla; el contorno verde "
-                   "es el límite de Chiapas. El mapa de fondo es de OpenStreetMap y necesita "
-                   "internet.")  # fmt: skip
+    nombres = {c["id"]: c["nombre"] for c in historial}
+    st.subheader("Comparar dos corridas")
+    izquierda, derecha = st.columns(2)
+    a = izquierda.selectbox("Corrida", list(nombres), format_func=nombres.get,
+                            index=len(nombres) - 1, key="comparar-a")  # fmt: skip
+    b = derecha.selectbox("Frente a", list(nombres), format_func=nombres.get, index=0,
+                          key="comparar-b")  # fmt: skip
+    ra = cifras_de_corrida(next(c["resultado"] for c in historial if c["id"] == a))
+    rb = cifras_de_corrida(next(c["resultado"] for c in historial if c["id"] == b))
+    na, nb = (nombres[a], nombres[b]) if a != b else (f"{nombres[a]} (A)", f"{nombres[b]} (B)")
+    filas = [
+        {"": "Presupuesto", na: f"${ra['presupuesto']:,.0f}", nb: f"${rb['presupuesto']:,.0f}"},
+        {"": "Área quemada (plan de más protección)", na: f"{ra['area']:,.0f} ha",
+         nb: f"{rb['area']:,.0f} ha"},
+        {"": "Reducción frente a sin brechas", na: f"{ra['reduccion']:.1%}",
+         nb: f"{rb['reduccion']:.1%}"},
+        {"": "Costo del plan más barato", na: f"${ra['costo_barato']:,.0f}",
+         nb: f"${rb['costo_barato']:,.0f}"},
+    ]  # fmt: skip
+    st.dataframe(filas, width="stretch", hide_index=True)
+    if a != b and ra["presupuesto"] != rb["presupuesto"]:
+        diferencia = rb["area"] - ra["area"]
+        extra = ra["presupuesto"] - rb["presupuesto"]
+        mas = "más" if extra > 0 else "menos"
+        quema = "evita" if diferencia > 0 else "deja quemar"
+        st.caption(f"Con ${abs(extra):,.0f} {mas} de presupuesto, el plan de más protección "
+                   f"{quema} {abs(diferencia):,.0f} ha en promedio.")  # fmt: skip
 
 
 # --- Página -----------------------------------------------------------------------------
 
 
 def main() -> None:
-    st.set_page_config(page_title="Kanan", page_icon=tema.icono_pagina(), layout="wide")
+    st.set_page_config(page_title="Kanan", page_icon=tema.icono_pagina(), layout="wide",
+                       initial_sidebar_state="collapsed")  # fmt: skip
     estilo.aplicar()
     tema.aplicar()
+    sesion = st.session_state
+    estado.iniciar(sesion)
+    # Streamlit olvida el valor de un control cuando una ejecución no lo dibuja; como cada paso
+    # dibuja los suyos, se reescriben para conservar lo elegido.
+    for clave in estado.claves_conservables(sesion):
+        sesion[clave] = sesion[clave]
     # Un clic en la gráfica cambia el plan antes de que exista el campo que lo muestra.
-    if "plan_pendiente" in st.session_state:
-        st.session_state["plan"] = st.session_state.pop("plan_pendiente")
+    if "plan_pendiente" in sesion:
+        sesion["plan"] = sesion.pop("plan_pendiente")
 
-    config, pulsado = barra_lateral()
-    if pulsado:
-        resultado = correr(config)
-        if resultado is not None:
-            st.session_state["resultado"] = resultado
-            st.session_state["cache"] = {}
-            for clave in ("plan", "ultimo_clic"):
-                st.session_state.pop(clave, None)
+    resultado: ResultadoCorrida | None = sesion.get("resultado")
+    paso = sesion.setdefault("paso", "zona")
+    if resultado is None and paso in ("resultado", "explorar"):
+        paso = sesion["paso"] = "zona"
+    config = estado.config_desde_estado(sesion)
+    n_corridas = len(sesion.get("historial", []))
 
-    resultado: ResultadoCorrida | None = st.session_state.get("resultado")
-    tema.cabecera(resultado is not None, st.session_state.get("seccion"))
-    st.caption("Dónde construir brechas cortafuego, decidido por un algoritmo genético "
-               "multiobjetivo. Prototipo de apoyo a la decisión: no es una recomendación "
-               "operativa.")  # fmt: skip
-    seccion_selector_de_zona(config, abierta=resultado is None)
-    if resultado is None:
-        st.info("Ajusta los parámetros en la barra lateral y pulsa **Ejecutar**.")
-        pestana_zona(config)
+    if sesion.get("ejecutando"):
+        cabecera(paso, resultado is not None, n_corridas, bloqueada=True)
+        pantalla_ejecutando(config)
         return
-
-    if resultado.sistema.config.mapa != config.mapa:
-        st.warning("Estos resultados son de otro mapa que el elegido ahora en la barra lateral. "
-                   "Pulsa **Ejecutar** para calcular con el nuevo o **Borrar resultados** para "
-                   "limpiar la pantalla.")  # fmt: skip
-    # Un selector con estado en lugar de st.tabs: la sección sobrevive a cada recarga (un
-    # clic en la gráfica recarga la página) y solo se dibuja la que está a la vista.
-    secciones = {
-        "Resultado": lambda: pestana_resultado(resultado),
-        "Explorar planes": lambda: pestana_planes(resultado),
-        "Evolución": lambda: pestana_evolucion(resultado),
-        "Zona de estudio": lambda: pestana_zona(resultado.sistema.config),
-        "Datos": lambda: pestana_datos(resultado),
-    }
-    activa = st.radio("Sección", list(secciones), horizontal=True, key="seccion",
-                      label_visibility="collapsed")  # fmt: skip
-    st.divider()
-    secciones[activa]()
+    cabecera(paso, resultado is not None, n_corridas)
+    if paso == "zona":
+        pagina_zona(config)
+    elif paso == "configurar":
+        pagina_configurar(config)
+    elif paso == "resultado":
+        pagina_resultado(resultado, config)
+    elif paso == "explorar":
+        pagina_explorar(resultado, config)
+    else:
+        pagina_corridas()
 
 
 main()

@@ -67,37 +67,11 @@ def test_las_figuras_usan_la_paleta_y_la_tipografia_de_la_app():
     assert tema.COLORES_PLANES == estilo.COLORES_PLANES
 
 
-def test_sin_resultado_no_se_da_ningun_paso_por_hecho():
-    assert tema.paso_activo(False, None) == 0
-    assert tema.paso_activo(False, "Datos") == 0
-    assert "✓" not in tema.pasos_html(tema.paso_activo(False, None))
-
-
-def test_con_resultado_el_paso_sigue_a_la_seccion():
-    assert tema.paso_activo(True, None) == 2
-    assert tema.paso_activo(True, "Resultado") == 2
-    assert tema.paso_activo(True, "Explorar planes") == 3
-    assert tema.paso_activo(True, "Zona de estudio") == 0
-    assert tema.paso_activo(True, "Una sección que no existe") == 2
-
-
-def test_el_indicador_marca_hechos_activo_y_pendientes():
-    html = tema.pasos_html(2)
-    assert html.count("k-paso ") == 4 and html.count("k-paso hecho") == 2
-    assert html.count("k-paso activo") == 1 and html.count("✓") == 2
-    assert [n for n in tema.PASOS if n in html] == list(tema.PASOS)
-
-
-def test_la_cabecera_lleva_el_logo_y_los_pasos_en_una_sola_linea():
-    html = tema.cabecera_html(True, "Resultado")
-    assert "<svg" in html and "k-marca" in html and "k-pasos" in html
-    assert "\n" not in html  # una línea con sangría de 4 o más la leería Markdown como código
-
-
 def test_la_hoja_de_estilos_cubre_los_controles_del_panel_por_su_clave():
     css = tema.css()
-    for clave in ("preajuste", "ejecutar", "borrar", "seccion"):
+    for clave in ("preajuste", "ejecutar", "borrar", "cabecera", "fuente_mapa", "estilo_mapa"):
         assert f".st-key-{clave}" in css, clave
+    assert '[class*="st-key-nav-activo-"]' in css
 
 
 def test_la_tarjeta_de_un_plan_muestra_area_reduccion_y_costo():
@@ -139,3 +113,19 @@ def test_si_inter_no_esta_instalada_las_figuras_no_la_piden(monkeypatch):
     con_inter = [SimpleNamespace(name="Inter"), SimpleNamespace(name="DejaVu Sans")]
     monkeypatch.setattr(font_manager.fontManager, "ttflist", con_inter)
     assert estilo._familias() == ["Inter", "DejaVu Sans"]
+
+
+def test_la_marca_lleva_el_logo_y_el_nombre_en_una_sola_linea():
+    html = tema.marca_html()
+    assert "<svg" in html and "Kanan" in html and "\n" not in html
+
+
+def test_el_resumen_escapa_y_alinea_nombre_y_valor():
+    html = tema.resumen_html([("Zona", "<b>Sierra</b>"), ("Presupuesto", "$350,000")])
+    assert html.count("k-dato") == 2 and "&lt;b&gt;Sierra" in html and "$350,000" in html
+
+
+def test_las_etapas_marcan_hechas_la_activa_y_las_que_esperan():
+    html = tema.etapas_html(["uno", "dos", "tres"], 1)
+    assert html.count("k-etapa hecha") == 1 and html.count("k-etapa activa") == 1
+    assert html.count("k-etapa espera") == 1 and html.count("✓") == 1

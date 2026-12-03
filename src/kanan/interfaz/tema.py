@@ -136,6 +136,7 @@ def icono_pagina():
 
 def css() -> str:
     """Hoja de estilos de la app, atada a la estructura interna de Streamlit (ver ADR 020)."""
+    SEG = ":is(.st-key-fuente_mapa, .st-key-estilo_mapa, .st-key-explorar_vista)"  # noqa: N806
     return f"""
 @import url('{FUENTES_GOOGLE}');
 :root {{
@@ -163,6 +164,10 @@ h1, h2, h3, [data-testid="stHeading"] h1, [data-testid="stHeading"] h2,
 code, pre, [data-testid="stMetricValue"] {{ font-family: var(--numeros); }}
 hr {{ border-color: var(--linea); }}
 a {{ color: var(--bosque); }}
+
+[data-testid="stMarkdownContainer"] :is(h1, h2, h3) a, [data-testid="stHeaderActionElements"] {{
+  display: none !important;
+}}
 
 /* Botones ---------------------------------------------------------------------------- */
 .stButton > button, .stDownloadButton > button {{
@@ -235,21 +240,21 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
 /* Barra de progreso ------------------------------------------------------------------ */
 [data-testid="stProgress"] [role="progressbar"] > div {{ background-color: var(--bosque); }}
 
-/* Selector de secciones (radio horizontal con clave «seccion») ------------------------- */
-.st-key-seccion [role="radiogroup"] {{
+/* Selectores segmentados (radio horizontal): fuente del mapa, vista del mapa y vistas ------ */
+{SEG} [role="radiogroup"] {{
   display: inline-flex; flex-direction: row; gap: 3px; padding: 3px; background: #ECE8DB;
   border-radius: 10px;
   flex-wrap: wrap;
 }}
-.st-key-seccion [role="radiogroup"] label {{
+{SEG} [role="radiogroup"] label {{
   padding: 7px 16px; border-radius: 8px; margin: 0; color: var(--t2); cursor: pointer;
 }}
-.st-key-seccion [role="radiogroup"] label > div > div:first-child {{ display: none; }}
-.st-key-seccion [role="radiogroup"] label p {{ font-weight: 500; font-size: 0.9rem; }}
-.st-key-seccion [role="radiogroup"] label:has(input:checked) {{
+{SEG} [role="radiogroup"] label > div > div:first-child {{ display: none; }}
+{SEG} [role="radiogroup"] label p {{ font-weight: 500; font-size: 0.9rem; }}
+{SEG} [role="radiogroup"] label:has(input:checked) {{
   background: #fff; box-shadow: 0 1px 2px #0002;
 }}
-.st-key-seccion [role="radiogroup"] label:has(input:checked) p {{
+{SEG} [role="radiogroup"] label:has(input:checked) p {{
   color: var(--bosque); font-weight: 600;
 }}
 
@@ -257,30 +262,27 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
 [data-testid="stLayoutWrapper"]:has(> .st-key-cabecera), .st-key-cabecera {{
   position: sticky; top: 0; z-index: 100; background: var(--papel);
 }}
-.st-key-cabecera {{ padding-top: 0.6rem; }}
-.k-cabecera {{
-  display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 4px 0 14px;
-  border-bottom: 1px solid var(--linea);
+.st-key-cabecera {{
+  padding: 0.6rem 0 0.7rem; border-bottom: 1px solid var(--linea); margin-bottom: 0.5rem;
 }}
 .k-marca {{
   display: flex; align-items: center; gap: 10px; font: 600 28px/1 var(--titulos);
   letter-spacing: -0.02em; color: var(--tinta);
 }}
-.k-marca small {{
-  font: 400 13px/1.2 var(--texto); letter-spacing: 0; color: var(--t2); margin-left: 4px;
+[class*="st-key-nav-"] button {{
+  border: none; border-radius: 999px; background: transparent; color: var(--t2);
+  font-weight: 500; padding: 0.35rem 0.9rem; min-height: 0; justify-content: flex-start;
 }}
-.k-pasos {{ display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }}
-.k-paso {{
-  display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
-  font: 500 14px var(--texto); color: var(--t2);
+[class*="st-key-nav-"] button:hover {{ background: var(--b100); color: var(--bosque); }}
+[class*="st-key-nav-activo-"] button {{
+  background: var(--b100); color: var(--bosque); font-weight: 600;
 }}
-.k-paso i {{
-  font-style: normal; width: 22px; height: 22px; border-radius: 50%; background: var(--linea);
-  color: var(--tinta); display: grid; place-items: center; font-size: 12px; font-weight: 600;
+[class*="st-key-nav-hecho-"] button {{ color: var(--bosque); }}
+.st-key-nav-corridas button {{
+  border: 1px solid var(--linea); background: #fff; color: var(--tinta); border-radius: 10px;
+  justify-content: center;
 }}
-.k-paso.activo {{ background: var(--b100); color: var(--bosque); font-weight: 600; }}
-.k-paso.activo i {{ background: var(--bosque); color: #fff; }}
-.k-paso.hecho i {{ background: var(--b500); color: #fff; }}
+[class*="st-key-nav-"] button:disabled {{ opacity: 0.45; background: transparent; }}
 
 /* Panel «Tu corrida» -------------------------------------------------------------------- */
 .k-panel-titulo {{
@@ -288,7 +290,8 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
   margin: 0 0 2px;
 }}
 .st-key-preajuste [role="radiogroup"] {{
-  display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; background: #ECE8DB;
+  width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px;
+  background: #ECE8DB;
   border-radius: 10px;
 }}
 .st-key-preajuste [role="radiogroup"] > div {{ min-width: 0; }}
@@ -350,6 +353,37 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
 }}
 .k-barra i {{ height: 16px; border-radius: 5px; display: block; min-width: 2px; }}
 .k-barra b {{ font: 500 14px var(--numeros); text-align: right; }}
+
+/* Avisos de cambios, resumen y etapas de la corrida --------------------------------------- */
+.st-key-aviso-cambios {{ gap: 0.4rem; margin-bottom: 0.6rem; }}
+.k-resumen {{
+  display: flex; flex-direction: column; gap: 6px; margin: 10px 0; padding: 12px 0;
+  border-top: 1px solid var(--linea); border-bottom: 1px solid var(--linea);
+}}
+.k-resumen .k-dato b {{ font: 500 13px var(--texto); text-align: right; }}
+.k-etapas {{ margin: 18px 0; }}
+.k-etapa {{ display: flex; align-items: center; gap: 12px; font-size: 15px; padding: 7px 0; }}
+.k-etapa i {{
+  font-style: normal; width: 22px; height: 22px; border-radius: 50%; display: grid;
+  place-items: center; font-size: 12px; font-weight: 600; flex: none;
+  border: 1.5px solid var(--linea); color: var(--tenue);
+}}
+.k-etapa.hecha i {{ background: var(--b500); border-color: var(--b500); color: #fff; }}
+.k-etapa.activa {{ font-weight: 600; }}
+.k-etapa.activa i {{ background: #fff; border: 2px solid var(--bosque); color: var(--bosque); }}
+.k-etapa.espera {{ color: var(--tenue); }}
+
+/* Pantallas angostas ----------------------------------------------------------------------- */
+@media (max-width: 900px) {{
+  .k-hero h1 {{ font-size: 28px; }}
+  .k-cifra {{ font-size: 28px; }}
+  .k-barra {{ grid-template-columns: minmax(90px, 140px) 1fr 56px; }}
+  [data-testid="stMainBlockContainer"] {{ padding-left: 1rem; padding-right: 1rem; }}
+}}
+/* Con una sola columna la cabecera ocuparía media pantalla: ahí deja de ser fija. */
+@media (max-width: 640px) {{
+  [data-testid="stLayoutWrapper"]:has(> .st-key-cabecera), .st-key-cabecera {{ position: static; }}
+}}
 """
 
 
@@ -361,47 +395,30 @@ def aplicar() -> None:
 
 
 # --- Cabecera ----------------------------------------------------------------------------
-PASOS = ("Zona", "Configurar", "Resultado", "Explorar")
-# Paso al que pertenece cada sección. «Evolución» y «Datos» completan el resultado.
-_PASO_DE_SECCION = {
-    "Resultado": 2,
-    "Explorar planes": 3,
-    "Evolución": 2,
-    "Zona de estudio": 0,
-    "Datos": 2,
-}
 
 
-def paso_activo(hay_resultado: bool, seccion: str | None) -> int:
-    """Índice del paso en curso: sin resultado se parte de la zona; con él, manda la sección."""
-    if not hay_resultado:
-        return 0
-    return _PASO_DE_SECCION.get(seccion or "Resultado", 2)
+def marca_html() -> str:
+    """El logo con el nombre, a la izquierda de la cabecera."""
+    return f'<div class="k-marca">{logo_svg(34, "kc")}<span>Kanan</span></div>'
 
 
-def pasos_html(activo: int) -> str:
-    """Indicador de pasos: los anteriores al activo van marcados como hechos."""
-    piezas = []
-    for i, nombre in enumerate(PASOS):
-        estado = "activo" if i == activo else "hecho" if i < activo else ""
-        marca = "✓" if i < activo else str(i + 1)
-        piezas.append(f'<span class="k-paso {estado}"><i>{marca}</i>{nombre}</span>')
-    return f'<nav class="k-pasos" aria-label="Pasos">{"".join(piezas)}</nav>'
-
-
-def cabecera_html(hay_resultado: bool, seccion: str | None) -> str:
-    activo = paso_activo(hay_resultado, seccion)
-    return (
-        '<div class="k-cabecera"><div class="k-marca">'
-        f"{logo_svg(34, 'kc')}<span>Kanan</span></div>{pasos_html(activo)}</div>"
+def resumen_html(filas: list[tuple[str, str]]) -> str:
+    """Datos de la corrida en dos columnas: nombre a la izquierda y valor a la derecha."""
+    items = "".join(
+        f'<div class="k-dato"><span>{escape(nombre)}</span><b>{escape(valor)}</b></div>'
+        for nombre, valor in filas
     )
+    return f'<div class="k-resumen">{items}</div>'
 
 
-def cabecera(hay_resultado: bool, seccion: str | None) -> None:
-    import streamlit as st
-
-    with st.container(key="cabecera"):
-        st.markdown(cabecera_html(hay_resultado, seccion), unsafe_allow_html=True)
+def etapas_html(etapas: tuple[str, ...] | list[str], actual: int) -> str:
+    """Lista de etapas de la corrida: las anteriores a la actual van hechas y las otras esperan."""
+    piezas = []
+    for i, nombre in enumerate(etapas):
+        estado = "hecha" if i < actual else "activa" if i == actual else "espera"
+        marca = "✓" if i < actual else str(i + 1)
+        piezas.append(f'<div class="k-etapa {estado}"><i>{marca}</i>{escape(nombre)}</div>')
+    return f'<div class="k-etapas">{"".join(piezas)}</div>'
 
 
 # --- Piezas de la vista de resultados -----------------------------------------------------
