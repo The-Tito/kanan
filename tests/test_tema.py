@@ -61,15 +61,16 @@ def test_las_figuras_usan_la_paleta_y_la_tipografia_de_la_app():
     from kanan.salidas import estilo
 
     estilo.aplicar()
-    assert plt.rcParams["font.family"][0] == "Inter"
+    assert plt.rcParams["font.family"][0] in {"Inter", "DejaVu Sans"}
     assert plt.rcParams["figure.facecolor"] == estilo.SUPERFICIE == tema.SUPERFICIE.lower()
     assert estilo.TINTA == tema.TINTA.lower() and estilo.COLOR_LLAMAS == tema.LLAMA.lower()
     assert tema.COLORES_PLANES == estilo.COLORES_PLANES
 
 
-def test_sin_resultado_se_esta_configurando():
-    assert tema.paso_activo(False, None) == 1
-    assert tema.paso_activo(False, "Datos") == 1  # sin resultado no hay secciones que valgan
+def test_sin_resultado_no_se_da_ningun_paso_por_hecho():
+    assert tema.paso_activo(False, None) == 0
+    assert tema.paso_activo(False, "Datos") == 0
+    assert "✓" not in tema.pasos_html(tema.paso_activo(False, None))
 
 
 def test_con_resultado_el_paso_sigue_a_la_seccion():
@@ -122,3 +123,19 @@ def test_las_barras_son_proporcionales_al_mayor_valor():
 def test_la_tarjeta_compacta_omite_la_descripcion():
     corta = tema.tarjeta_plan_html("P", "#000000", "descripción larga", 1, 0, 1, compacta=True)
     assert "descripción larga" not in corta and "k-plan-texto" not in corta
+
+
+def test_si_inter_no_esta_instalada_las_figuras_no_la_piden(monkeypatch):
+    """Pedir una fuente ausente llena la consola de avisos «findfont» (pasaba en Windows)."""
+    from types import SimpleNamespace
+
+    from matplotlib import font_manager
+
+    from kanan.salidas import estilo
+
+    solo_dejavu = [SimpleNamespace(name="DejaVu Sans")]
+    monkeypatch.setattr(font_manager.fontManager, "ttflist", solo_dejavu)
+    assert estilo._familias() == ["DejaVu Sans"]
+    con_inter = [SimpleNamespace(name="Inter"), SimpleNamespace(name="DejaVu Sans")]
+    monkeypatch.setattr(font_manager.fontManager, "ttflist", con_inter)
+    assert estilo._familias() == ["Inter", "DejaVu Sans"]

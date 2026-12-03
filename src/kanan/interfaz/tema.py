@@ -254,9 +254,13 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
 }}
 
 /* Cabecera ---------------------------------------------------------------------------- */
+[data-testid="stLayoutWrapper"]:has(> .st-key-cabecera), .st-key-cabecera {{
+  position: sticky; top: 0; z-index: 100; background: var(--papel);
+}}
+.st-key-cabecera {{ padding-top: 0.6rem; }}
 .k-cabecera {{
-  display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 4px 0 18px;
-  border-bottom: 1px solid var(--linea); margin-bottom: 18px;
+  display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 4px 0 14px;
+  border-bottom: 1px solid var(--linea);
 }}
 .k-marca {{
   display: flex; align-items: center; gap: 10px; font: 600 28px/1 var(--titulos);
@@ -284,13 +288,14 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
   margin: 0 0 2px;
 }}
 .st-key-preajuste [role="radiogroup"] {{
-  display: flex; flex-direction: row; gap: 3px; padding: 3px; background: #ECE8DB;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; background: #ECE8DB;
   border-radius: 10px;
 }}
-.st-key-preajuste [role="radiogroup"] > div {{ flex: 1; }}
+.st-key-preajuste [role="radiogroup"] > div {{ min-width: 0; }}
 .st-key-preajuste [role="radiogroup"] label {{
-  width: 100%; justify-content: center; padding: 7px 8px; border-radius: 8px; margin: 0;
-  text-align: center; cursor: pointer;
+  width: 100%; height: 100%; min-height: 3.1rem; justify-content: center; align-items: center;
+  padding: 6px 6px; border-radius: 8px; margin: 0; text-align: center; cursor: pointer;
+  box-sizing: border-box;
 }}
 .st-key-preajuste [role="radiogroup"] label > div > div:first-child {{ display: none; }}
 .st-key-preajuste [role="radiogroup"] label p {{
@@ -368,9 +373,9 @@ _PASO_DE_SECCION = {
 
 
 def paso_activo(hay_resultado: bool, seccion: str | None) -> int:
-    """Índice del paso en curso: sin resultado se está configurando; con él, manda la sección."""
+    """Índice del paso en curso: sin resultado se parte de la zona; con él, manda la sección."""
     if not hay_resultado:
-        return 1
+        return 0
     return _PASO_DE_SECCION.get(seccion or "Resultado", 2)
 
 
@@ -395,7 +400,8 @@ def cabecera_html(hay_resultado: bool, seccion: str | None) -> str:
 def cabecera(hay_resultado: bool, seccion: str | None) -> None:
     import streamlit as st
 
-    st.markdown(cabecera_html(hay_resultado, seccion), unsafe_allow_html=True)
+    with st.container(key="cabecera"):
+        st.markdown(cabecera_html(hay_resultado, seccion), unsafe_allow_html=True)
 
 
 # --- Piezas de la vista de resultados -----------------------------------------------------

@@ -29,8 +29,19 @@ COLOR_LLAMAS = "#e8431f"
 COLOR_QUEMADO = "#3a3836"
 MAPA_PROBABILIDAD = "Oranges"
 
-# Si Inter no está instalada, matplotlib usa la siguiente de la lista sin avisar.
 FUENTES = ["Inter", "DejaVu Sans"]
+
+
+def _familias() -> list[str]:
+    """Las fuentes de ``FUENTES`` que existen en este equipo.
+
+    Con una familia ausente en la lista, matplotlib avisa «findfont: Font family not found» en
+    cada texto que dibuja; por eso solo se listan las instaladas (DejaVu Sans viene con él).
+    """
+    from matplotlib import font_manager
+
+    instaladas = {f.name for f in font_manager.fontManager.ttflist}
+    return [f for f in FUENTES if f in instaladas] or ["DejaVu Sans"]
 
 DPI = 130
 
@@ -59,7 +70,7 @@ def aplicar() -> None:
             "ytick.labelsize": 8,
             "legend.frameon": False,
             "legend.fontsize": 8,
-            "font.family": FUENTES,
+            "font.family": _familias(),
             "font.size": 9,
             "lines.linewidth": 2.0,
         }
