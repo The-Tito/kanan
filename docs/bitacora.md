@@ -210,3 +210,20 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
 - Leaflet 1.9.4 va dentro del repositorio; sin dependencias nuevas de Python.
 - Botón "Borrar resultados" y aviso de resultados de otro mapa, para cambiar de zona sin
   confundirse con la corrida anterior.
+
+## 2026-11-28 · Infraestructura de INEGI (`feature/inegi-infraestructura`)
+
+- El mapa de INEGI marca infraestructura con los servicios públicos del Marco Geoestadístico,
+  las gasolineras y los establecimientos de agua y energía (ADR 018).
+- Celdas nuevas en las ocho zonas de ejemplo: Sierra Madre 0, Frailesca 4, Depresión Central
+  13, Altos 8, Selva Lacandona 1, Costa 6, Soconusco 15 y Norte 1.
+- Responde a una observación de la revisión de `feature/inegi-map-evaluation`; la zona núcleo
+  (áreas naturales protegidas) queda pendiente.
+
+## 2026-11-28 · Zonas núcleo y valor del mapa de INEGI (`feature/inegi-value-zones`)
+
+- Zona núcleo con los polígonos de CONANP (26 en las reservas de Chiapas), densidad en tres
+  niveles, aviso de zona casi sin valor y La Sepultura como zona de ejemplo (ADR 019).
+- La zona de La Sepultura queda con 36 % de celdas de zona núcleo; Selva Lacandona y Norte
+  siguen sin valor (sus reservas no tienen zona núcleo publicada) y muestran el aviso.
+- Se rellenan los huecos de elevación del borde de los mosaicos del CEM.

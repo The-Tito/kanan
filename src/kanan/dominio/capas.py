@@ -32,6 +32,23 @@ def distancia_a(mascara: np.ndarray) -> np.ndarray:
     return dist
 
 
+FRACCION_MINIMA_CON_VALOR = 0.02
+"""Por debajo de esta parte de celdas con valor, el objetivo de valor afectado casi no varía."""
+
+
+def aviso_poco_valor(zona_valor: np.ndarray) -> str | None:
+    """Texto de aviso si casi ninguna celda tiene valor expuesto; ``None`` si hay suficiente."""
+    fraccion = float((zona_valor != cat.SIN_ZONA).mean())
+    if fraccion >= FRACCION_MINIMA_CON_VALOR:
+        return None
+    return (
+        f"En esta zona solo el {fraccion:.1%} de las celdas tiene valor expuesto (poblados, "
+        "infraestructura, zona núcleo o cultivos), así que el objetivo «valor afectado» casi no "
+        "distingue entre planes. Para que lo haga, elige una zona con poblados, cultivos o una "
+        "reserva con zona núcleo."
+    )
+
+
 def probabilidad_ignicion(
     vegetacion: np.ndarray, caminos: np.ndarray, zona_valor: np.ndarray
 ) -> np.ndarray:
