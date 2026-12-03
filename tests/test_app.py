@@ -179,9 +179,18 @@ def test_reproducir_y_pausar_el_incendio(con_resultado):
     app.run()
     assert app.slider(key=clave_barra).value == en_pausa
 
-    # La velocidad se puede cambiar sin errores.
-    app.selectbox(key="velocidad").set_value("Rápida").run()
-    assert not app.exception
+    # Cada velocidad avanza más pasos por cuadro que la anterior (y ninguna rompe la página).
+    avance = {}
+    for velocidad in app.selectbox(key="velocidad").options:
+        app.selectbox(key="velocidad").set_value(velocidad).run()
+        app.session_state[clave_barra] = 0
+        app.session_state["reproduciendo"] = True
+        app.run()
+        assert not app.exception, velocidad
+        avance[velocidad] = app.slider(key=clave_barra).value
+    assert list(avance) == ["Lenta", "Normal", "Rápida", "Muy rápida"]
+    assert list(avance.values()) == sorted(set(avance.values())), avance
+    assert avance["Lenta"] == 1
 
 
 def test_cambios_sin_ejecutar_se_avisan_y_se_pueden_borrar(con_resultado):

@@ -49,7 +49,11 @@ from kanan.salidas.reporte import vista_de_zona
 
 # Pausa en segundos entre cuadros al reproducir un incendio. (Comentario y no cadena suelta:
 # Streamlit muestra en la página las cadenas sueltas del guion.)
-VELOCIDADES = {"Lenta": 0.35, "Normal": 0.12, "Rápida": 0.05}
+# Cada cuadro tarda en dibujarse y llegar al navegador (del orden de un segundo), más que cualquier
+# pausa corta; por eso la velocidad cambia cuántos pasos avanza cada cuadro y la pausa solo frena
+# la más lenta. Cada valor es (pausa en segundos, múltiplo de pasos por cuadro).
+VELOCIDADES = {"Lenta": (1.0, 1), "Normal": (0.2, 2), "Rápida": (0.05, 4),
+               "Muy rápida": (0.05, 8)}  # fmt: skip
 MAX_CUADROS_REPRODUCCION = 60
 MAX_CORRIDAS_GUARDADAS = 6
 OTRO_PLAN = "Otro plan del frente"
@@ -680,8 +684,9 @@ def vista_planes(resultado: ResultadoCorrida) -> None:
     velocidad = controles[1].selectbox("Velocidad", list(VELOCIDADES), key="velocidad",
                                        label_visibility="collapsed")  # fmt: skip
     st.session_state.setdefault(clave_paso, ultimo)
-    salto = max(1, -(-ultimo // MAX_CUADROS_REPRODUCCION))
-    intervalo = VELOCIDADES[velocidad] if reproduciendo else None
+    pausa, multiplo = VELOCIDADES[velocidad]
+    salto = max(1, -(-ultimo // MAX_CUADROS_REPRODUCCION)) * multiplo
+    intervalo = pausa if reproduciendo else None
 
     # Un fragmento con temporizador avanza un paso por tick sin bloquear la página; al pausar,
     # la página se dibuja de nuevo y el temporizador desaparece.
