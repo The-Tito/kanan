@@ -522,17 +522,25 @@ def pestana_zona(config: Config) -> None:
 
 
 def pestana_datos(resultado: ResultadoCorrida) -> None:
-    st.caption("Nada se guarda en disco: descarga solo lo que necesites.")
+    st.markdown(tema.portada_html(
+        "Datos", "Descarga lo que necesites",
+        "Nada se guarda en disco: los archivos se generan al descargarlos.",
+    ), unsafe_allow_html=True)  # fmt: skip
     base = resultado.metodo(SIN_BRECHAS)
     descargas = {
-        "comparacion.csv": tablas.filas_comparacion(resultado.comparacion, base),
-        "frente_pareto.csv": tablas.filas_frente(resultado.frente_planes,
-                                                 resultado.frente_objetivos),
-        "planes_brechas.csv": filas_planes_elegidos(resultado),
+        "comparacion.csv": (tablas.filas_comparacion(resultado.comparacion, base),
+                            "Los métodos comparados: área, valor, costo e impacto."),
+        "frente_pareto.csv": (tablas.filas_frente(resultado.frente_planes,
+                                                  resultado.frente_objetivos),
+                              "Los planes del frente de Pareto con sus cuatro objetivos."),
+        "planes_brechas.csv": (filas_planes_elegidos(resultado),
+                               "Las brechas de los tres planes que elige Kanan."),
     }  # fmt: skip
-    for columna, (nombre, filas) in zip(st.columns(len(descargas)), descargas.items(),
-                                        strict=True):  # fmt: skip
-        columna.download_button(nombre, a_csv(filas), nombre, "text/csv", width="stretch")
+    for columna, (nombre, (filas, detalle)) in zip(st.columns(len(descargas)),
+                                                   descargas.items(), strict=True):  # fmt: skip
+        with columna, st.container(key=f"tarjeta-descarga-{nombre.removesuffix('.csv')}"):
+            st.caption(detalle)
+            st.download_button(nombre, a_csv(filas), nombre, "text/csv", width="stretch")
     st.subheader("Configuración de esta corrida")
     st.json(resultado.sistema.config.a_dict(), expanded=1)
     st.caption("Para el reporte HTML con animaciones: `kanan ejecutar --reporte`.")
