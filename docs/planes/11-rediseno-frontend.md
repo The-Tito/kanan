@@ -74,3 +74,20 @@ Antes de cada commit: `ruff check .` y las pruebas de la app y de las figuras.
 
 El trabajo queda en local en esta rama. Para llevarlo a otra máquina se exporta como parches
 (`git format-patch`) en el orden de los commits, con los mismos mensajes y autoría.
+
+## Segunda etapa: el diseño completo (ADR 021)
+
+Las reglas de arriba cambian en dos puntos: «no tocar el núcleo» significa el algoritmo genético,
+el simulador, la validación y los mapas (la lógica del frontend sí se puede rehacer), y las
+pruebas de la app se reescriben para el flujo por pasos. Los commits 4 a 10 de arriba quedan como
+la base visual; la lista «Lo que queda fuera» ya no aplica salvo cancelar la corrida, la franja
+«Sin internet» y el tema oscuro.
+
+| # | Commit | Contenido |
+| --- | --- | --- |
+| 12 | `fix(interfaz): keep the header in view, steady the size picker and drop font warnings` | Correcciones tras la primera prueba |
+| 13 | `feat(salidas): add the soft map view` | `mapas_suaves.py` y el parámetro `suave` de las figuras |
+| 14 | `feat(interfaz): derive the run configuration from the session state` | `interfaz/estado.py` |
+| 15 | `feat(interfaz): rebuild the app as a four-step flow` | Pasos, ejecución, resultado, explorar con Reproducir y Pausar, Corridas, aviso de cambios, y las pruebas de la app |
+| 16 | `docs: add ADR 021 and update the plan, changelog and log` | Cierre |
+

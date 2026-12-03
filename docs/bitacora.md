@@ -237,3 +237,16 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
   cambios. Queda fuera el historial de corridas, cancelar o pausar, el asistente por pasos, el
   estilo de mapa «Suave» y el tema oscuro.
 - La rama se queda en local hasta que se valide; no se ha subido a GitHub.
+
+## 2026-12-03 · Diseño completo del frontend (`feature/rediseno-frontend`, segunda etapa)
+
+- Tras probar la primera etapa se aclaró que «no tocar la lógica» era el núcleo (algoritmo
+  genético, simulador, validación, mapas); el frontend se rehízo con el flujo del diseño
+  aprobado (ADR 021, plan 11).
+- Pasos Zona, Configurar, Resultado y Explorar, pantalla de progreso, historial y comparación de
+  corridas, aviso de cambios sin ejecutar, Reproducir y Pausar, y vista de mapa «Suave».
+- `tests/test_app.py` se reescribió para el flujo; nuevas `tests/test_estado.py` y
+  `tests/test_mapas_suaves.py`. Se comprobó que las figuras «Cuadrícula» salen byte a byte iguales
+  a las de antes.
+- Sigue en local; no se ha subido a GitHub.
+

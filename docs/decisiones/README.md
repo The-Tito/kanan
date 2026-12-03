@@ -25,3 +25,4 @@ consecuencias. Una decisión no se edita para cambiarla: se agrega otra que la r
 | [018](018-infraestructura-de-inegi.md) | Infraestructura en el mapa de INEGI | Aceptada |
 | [019](019-zonas-nucleo-de-conanp.md) | Zonas núcleo de CONANP, densidad en tres niveles y aviso de zona sin valor | Aceptada |
 | [020](020-rediseno-visual-del-frontend.md) | Rediseño visual del frontend dentro de Streamlit | Aceptada |
+| [021](021-flujo-por-pasos-del-frontend.md) | Flujo por pasos y vista «Suave» en el frontend | Aceptada |

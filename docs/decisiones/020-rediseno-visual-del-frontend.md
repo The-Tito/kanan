@@ -1,6 +1,6 @@
 # 020 · Rediseño visual del frontend dentro de Streamlit
 
-Fecha: 2026-12-03 · Estado: aceptada
+Fecha: 2026-12-03 · Estado: aceptada · Ampliada por la [021](021-flujo-por-pasos-del-frontend.md)
 
 ## Contexto
 
@@ -19,7 +19,7 @@ y las pruebas de la app deben seguir pasando.
 - Las figuras toman la paleta y la tipografía nuevas desde `salidas/estilo.py`; el dibujo de los
   mapas (cuadrícula de celdas) no cambia.
 - Fuera de esta decisión: historial de corridas, cancelar o pausar, asistente por pasos, estilo
-  de mapa «Suave» y tema oscuro. Cada uno se decide por separado.
+  de mapa «Suave» y tema oscuro. La 021 incorpora casi todo esto.
 
 ## Alternativas
 

@@ -6,6 +6,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Cambiado
 
+- La app guía la corrida en cuatro pasos (Zona, Configurar, Resultado, Explorar) con una pantalla
+  de progreso al ejecutar, planes llamados «Más protección», «Más equilibrado» y «Más barato»,
+  historial y comparación de corridas, aviso de «Cambios sin ejecutar» y animación del incendio
+  con Reproducir y Pausar (ADR 021). Las pruebas de la app se reescribieron para este flujo.
 - Rediseño visual de la app (ADR 020): paleta «Bosque y brasa», Fraunces, Inter y JetBrains
   Mono, logo del pino cortado por una brecha, cabecera con indicador de pasos, barra lateral
   «Tu corrida» con lo técnico en «Avanzado», tarjetas de plan y las mismas cinco secciones.
@@ -24,6 +28,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Agregado
 
+- Vista de mapa «Suave» (bordes suaves y relieve sombreado) junto a «Cuadrícula», que no cambia;
+  las cifras siguen saliendo de las celdas (`salidas/mapas_suaves.py`).
 - `docs/formulas.md`: todas las fórmulas del sistema (fuego, escenarios, costo, impacto
   ecológico, objetivos, NSGA-II, hipervolumen, elección de planes y comparación) en un solo
   documento.
