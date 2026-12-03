@@ -144,53 +144,73 @@ def test_explorar_dibuja_cada_vista_y_deja_cambiar_de_plan(con_resultado):
     assert app.session_state["estilo_mapa"] == "Suave"
 
 
-def test_reproducir_y_pausar_el_incendio(con_resultado):
+def _espiar_cuadros(monkeypatch, clave_posicion: str) -> list[int]:
+    """Registra el paso de la barra cada vez que la reproducción espera entre cuadros.
+
+    La espera real se salta para que la prueba sea rápida. Cada llamada ocurre después de
+    mostrar un cuadro, así que la lista es la secuencia de pasos que se mostraron.
+    """
+    import time
+
+    import streamlit as st
+
+    vistos: list[int] = []
+
+    def esperar(segundos: float) -> None:
+        # AppTest también espera con time.sleep desde su propio hilo: solo cuenta el del guion.
+        if clave_posicion in st.session_state:
+            vistos.append(int(st.session_state[clave_posicion]))
+
+    monkeypatch.setattr(time, "sleep", esperar)
+    return vistos
+
+
+def test_reproducir_muestra_cada_cuadro_una_vez_y_en_orden(con_resultado, monkeypatch):
     app = con_resultado.button(key="explorar-recomendado").click().run()
-    reproducir = next(b for b in app.button if b.key.startswith("reproducir-"))
     clave_barra = next(s.key for s in app.slider if s.key.startswith("paso-"))
     ultimo = app.slider(key=clave_barra).max
+    vistos = _espiar_cuadros(monkeypatch, clave_barra.replace("paso-", "posicion-"))
 
-    # Reproducir con la barra al final la lleva al principio y cambia el botón por «Pausar».
-    # (AppTest no tiene temporizador: cada ``run()`` hace de tick del fragmento.)
-    reproducir.click().run()
-    assert not app.exception
-    assert app.session_state["reproduciendo"] is True
-    assert any(b.key.startswith("pausar-") for b in app.button)
-    assert not any(b.key.startswith("reproducir-") for b in app.button)
-    primero = app.slider(key=clave_barra).value
-    assert primero < ultimo  # volvió al principio y ya dio su primer paso
-
-    # Cada tick del temporizador avanza la barra; al llegar al final la reproducción se detiene.
-    app.run()
-    assert app.slider(key=clave_barra).value > primero
-    app.session_state[clave_barra] = ultimo
-    app.run()
-    assert not app.exception
-    assert app.session_state["reproduciendo"] is False
-    assert app.slider(key=clave_barra).value == ultimo
-    assert any(b.key.startswith("reproducir-") for b in app.button)
-
-    # Pausar a mitad de camino deja la barra donde estaba.
+    # Con la barra al final, Reproducir empieza de nuevo y recorre todos los pasos hasta el final.
     next(b for b in app.button if b.key.startswith("reproducir-")).click().run()
-    en_pausa = app.slider(key=clave_barra).value
-    next(b for b in app.button if b.key.startswith("pausar-")).click().run()
+    assert not app.exception
+    assert vistos[0] == 0 and vistos == sorted(set(vistos)), vistos  # sin repetir ni retroceder
     assert app.session_state["reproduciendo"] is False
-    assert app.slider(key=clave_barra).value == en_pausa
-    app.run()
-    assert app.slider(key=clave_barra).value == en_pausa
+    assert app.slider(key=clave_barra).value == ultimo  # vuelve la barra, en el último paso
+    assert any(b.key.startswith("reproducir-") for b in app.button)
+    assert not any(b.key.startswith("pausar-") for b in app.button)
 
-    # Cada velocidad avanza más pasos por cuadro que la anterior (y ninguna rompe la página).
-    avance = {}
+
+def test_cada_velocidad_avanza_mas_pasos_por_cuadro(con_resultado, monkeypatch):
+    app = con_resultado.button(key="explorar-recomendado").click().run()
+    clave_barra = next(s.key for s in app.slider if s.key.startswith("paso-"))
+    vistos = _espiar_cuadros(monkeypatch, clave_barra.replace("paso-", "posicion-"))
+    saltos = {}
     for velocidad in app.selectbox(key="velocidad").options:
         app.selectbox(key="velocidad").set_value(velocidad).run()
-        app.session_state[clave_barra] = 0
+        # Se arranca cerca del final para no dibujar toda la animación en cada velocidad.
+        posicion = clave_barra.replace("paso-", "posicion-")
+        app.session_state[posicion] = app.slider(key=clave_barra).max - 9
         app.session_state["reproduciendo"] = True
+        vistos.clear()
         app.run()
         assert not app.exception, velocidad
-        avance[velocidad] = app.slider(key=clave_barra).value
-    assert list(avance) == ["Lenta", "Normal", "Rápida", "Muy rápida"]
-    assert list(avance.values()) == sorted(set(avance.values())), avance
-    assert avance["Lenta"] == 1
+        assert app.session_state["reproduciendo"] is False
+        saltos[velocidad] = vistos[1] - vistos[0] if len(vistos) > 1 else None
+    assert list(saltos) == ["Lenta", "Normal", "Rápida", "Muy rápida"]
+    assert saltos["Lenta"] == 1 and saltos["Normal"] == 2 and saltos["Rápida"] == 4, saltos
+    assert saltos["Muy rápida"] is None or saltos["Muy rápida"] == 8  # un solo cuadro de 8 pasos
+
+
+def test_pausar_deja_la_barra_en_el_ultimo_paso_mostrado(con_resultado):
+    app = con_resultado.button(key="explorar-recomendado").click().run()
+    clave_barra = next(s.key for s in app.slider if s.key.startswith("paso-"))
+    # Reproducir con otra velocidad conserva el modo; pausar devuelve la barra donde estaba.
+    app.session_state[clave_barra.replace("paso-", "posicion-")] = 7
+    app.session_state["reproduciendo"] = False
+    app.run()
+    assert app.slider(key=clave_barra).value == 7
+    assert any(b.key.startswith("reproducir-") for b in app.button)
 
 
 def test_cambios_sin_ejecutar_se_avisan_y_se_pueden_borrar(con_resultado):

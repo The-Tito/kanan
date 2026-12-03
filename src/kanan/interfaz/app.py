@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import io
+import time
 
 import altair as alt
 import matplotlib.pyplot as plt
@@ -49,11 +50,10 @@ from kanan.salidas.reporte import vista_de_zona
 
 # Pausa en segundos entre cuadros al reproducir un incendio. (Comentario y no cadena suelta:
 # Streamlit muestra en la página las cadenas sueltas del guion.)
-# Cada cuadro tarda en dibujarse y llegar al navegador (del orden de un segundo), más que cualquier
-# pausa corta; por eso la velocidad cambia cuántos pasos avanza cada cuadro y la pausa solo frena
-# la más lenta. Cada valor es (pausa en segundos, múltiplo de pasos por cuadro).
-VELOCIDADES = {"Lenta": (1.0, 1), "Normal": (0.2, 2), "Rápida": (0.05, 4),
-               "Muy rápida": (0.05, 8)}  # fmt: skip
+# La velocidad es cuántos pasos avanza cada cuadro y cuánto se espera después de mostrarlo.
+# Cada valor es (pausa en segundos, múltiplo de pasos por cuadro).
+VELOCIDADES = {"Lenta": (0.8, 1), "Normal": (0.3, 2), "Rápida": (0.1, 4),
+               "Muy rápida": (0.0, 8)}  # fmt: skip
 MAX_CUADROS_REPRODUCCION = 60
 MAX_CORRIDAS_GUARDADAS = 6
 OTRO_PLAN = "Otro plan del frente"
@@ -84,6 +84,14 @@ def mostrar(figura) -> None:
     """Muestra una figura de matplotlib y la libera."""
     st.pyplot(figura, width="stretch")
     plt.close(figura)
+
+
+def png_de(figura) -> bytes:
+    """La figura como PNG, con los mismos ajustes con los que Streamlit dibuja una figura."""
+    salida = io.BytesIO()
+    figura.savefig(salida, format="png", dpi=200, bbox_inches="tight")
+    plt.close(figura)
+    return salida.getvalue()
 
 
 def a_csv(filas: list[tablas.Fila]) -> str:
@@ -662,14 +670,21 @@ def vista_planes(resultado: ResultadoCorrida) -> None:
     t_sin = simulador.simular(None, sistema.prueba, escenario).t_ignicion
     t_con = simulador.simular(mascara, sistema.prueba, escenario).t_ignicion
     ultimo = max(int(max(t_sin.max(), t_con.max())), 1)
+    # La barra es un control: Streamlit olvida su valor en las ejecuciones que no lo dibujan (la
+    # reproducción lo reemplaza por una barra de avance). El paso vive en una clave propia.
     clave_paso = f"paso-{plan}-{escenario}"
+    clave_posicion = f"posicion-{plan}-{escenario}"
+    st.session_state.setdefault(clave_posicion, ultimo)
     reproduciendo = bool(st.session_state.get("reproduciendo"))
 
     def al_reproducir() -> None:
         # Si la barra quedó al final, la reproducción empieza de nuevo.
         st.session_state["reproduciendo"] = True
-        if st.session_state.get(clave_paso, ultimo) >= ultimo:
-            st.session_state[clave_paso] = 0
+        if st.session_state[clave_posicion] >= ultimo:
+            st.session_state[clave_posicion] = 0
+
+    def al_mover_la_barra() -> None:
+        st.session_state[clave_posicion] = st.session_state[clave_paso]
 
     def al_pausar() -> None:
         st.session_state["reproduciendo"] = False
@@ -683,22 +698,10 @@ def vista_planes(resultado: ResultadoCorrida) -> None:
                             on_click=al_reproducir, width="stretch")  # fmt: skip
     velocidad = controles[1].selectbox("Velocidad", list(VELOCIDADES), key="velocidad",
                                        label_visibility="collapsed")  # fmt: skip
-    st.session_state.setdefault(clave_paso, ultimo)
     pausa, multiplo = VELOCIDADES[velocidad]
     salto = max(1, -(-ultimo // MAX_CUADROS_REPRODUCCION)) * multiplo
-    intervalo = pausa if reproduciendo else None
 
-    # Un fragmento con temporizador avanza un paso por tick sin bloquear la página; al pausar,
-    # la página se dibuja de nuevo y el temporizador desaparece.
-    @st.fragment(run_every=intervalo)
-    def reproductor() -> None:
-        if st.session_state.get("reproduciendo"):
-            actual = int(st.session_state[clave_paso])
-            if actual >= ultimo:
-                st.session_state["reproduciendo"] = False
-                st.rerun()
-            st.session_state[clave_paso] = min(ultimo, actual + salto)
-        paso = st.slider("Paso de la simulación", 0, ultimo, key=clave_paso)
+    def figura_incendio(paso: int):
         figura, ejes_fuego = plt.subplots(1, 2, figsize=(11, 5.2))
         paneles = ((ejes_fuego[0], t_sin, "Sin brechas", None),
                    (ejes_fuego[1], t_con, "Con el plan", brechas))  # fmt: skip
@@ -710,7 +713,36 @@ def vista_planes(resultado: ResultadoCorrida) -> None:
                       interpolation="bilinear" if suave else "nearest", zorder=3)  # fmt: skip
             hectareas = ((tiempos >= 0) & (tiempos <= paso)).sum() * mapa.area_celda_ha
             ax.set_title(f"{titulo} · {hectareas:,.0f} ha")
-        mostrar(figura)
+        return figura
+
+    # Al reproducir, un solo ciclo dibuja un cuadro tras otro: cada uno se termina de dibujar y
+    # de mostrar antes de empezar el siguiente, así que ninguno se traslapa con otro por más que
+    # tarde. Pausar o cambiar cualquier control interrumpe el ciclo y la barra queda en el último
+    # paso mostrado. (Un temporizador no sirve: si el siguiente tick llega antes de que acabe el
+    # cuadro, Streamlit lo cancela y la imagen nunca se muestra.)
+    @st.fragment
+    def reproductor() -> None:
+        if st.session_state.get("reproduciendo"):
+            marco_barra, marco_figura = st.empty(), st.empty()
+            actual = int(st.session_state[clave_posicion])
+            while True:
+                inicio = time.perf_counter()
+                # Primero se dibuja y se codifica el cuadro; la barra de avance y la imagen se
+                # mandan juntas, así lo que dice la barra es lo que se ve.
+                imagen = png_de(figura_incendio(actual))
+                st.session_state[clave_posicion] = actual
+                marco_barra.progress(actual / ultimo, text=f"Paso {actual} de {ultimo}")
+                marco_figura.image(imagen, width="stretch")
+                if actual >= ultimo:
+                    break
+                time.sleep(max(0.0, pausa - (time.perf_counter() - inicio)))
+                actual = min(ultimo, actual + salto)
+            st.session_state["reproduciendo"] = False
+            st.rerun()
+        st.session_state[clave_paso] = st.session_state[clave_posicion]
+        paso = st.slider("Paso de la simulación", 0, ultimo, key=clave_paso,
+                         on_change=al_mover_la_barra)  # fmt: skip
+        mostrar(figura_incendio(paso))
 
     reproductor()
 
