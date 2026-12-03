@@ -117,3 +117,8 @@ def test_las_barras_son_proporcionales_al_mayor_valor():
     html = tema.barras_html("t", "s", [("a", 100.0, "#111111"), ("b", 50.0, "#222222")])
     assert "width:100.0%" in html and "width:50.0%" in html
     assert "<b>100</b>" in html and tema.barras_html("t", "s", []).count("k-barra\"") == 0
+
+
+def test_la_tarjeta_compacta_omite_la_descripcion():
+    corta = tema.tarjeta_plan_html("P", "#000000", "descripción larga", 1, 0, 1, compacta=True)
+    assert "descripción larga" not in corta and "k-plan-texto" not in corta

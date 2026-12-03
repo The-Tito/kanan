@@ -309,8 +309,19 @@ def grafica_frente(resultado: ResultadoCorrida, plan: int, eje_x: str, eje_y: st
         )
         .add_params(clic)
         .properties(height=430)
+        .configure(background=estilo.SUPERFICIE, font=estilo.FUENTES[0])
+        .configure_view(stroke=None)
+        .configure_axis(labelColor=estilo.TINTA_TENUE, titleColor=estilo.TINTA_SECUNDARIA,
+                        gridColor=estilo.REJILLA, domainColor=estilo.EJE, tickColor=estilo.EJE,
+                        labelFontSize=11, titleFontSize=12, titleFontWeight=500)
+        .configure_legend(labelColor=estilo.TINTA_SECUNDARIA, labelFontSize=11)
     )  # fmt: skip
-    return st.altair_chart(grafica, on_select="rerun", key="frente", width="stretch")
+    return st.altair_chart(grafica, on_select="rerun", key="frente", width="stretch",
+                           theme=None)  # fmt: skip
+
+
+def elegir_plan(indice: int) -> None:
+    st.session_state["plan"] = indice
 
 
 def pestana_planes(resultado: ResultadoCorrida) -> None:
@@ -320,12 +331,27 @@ def pestana_planes(resultado: ResultadoCorrida) -> None:
     n = len(resultado.frente_planes)
     st.session_state.setdefault("plan", resultado.elegidos[MENOR_AREA])
 
-    st.markdown("**Elige un plan** con los botones, con el selector, o haciendo clic en un punto.")
-    botones = st.columns(len(resultado.elegidos) + 1)
-    for columna, (clave, indice) in zip(botones, resultado.elegidos.items(), strict=False):
-        if columna.button(NOMBRES[clave], key=f"elegir-{clave}", width="stretch"):
-            st.session_state["plan"] = indice
-    botones[-1].number_input("Plan del frente", 0, n - 1, key="plan", label_visibility="collapsed")
+    st.markdown(tema.portada_html(
+        "Explorar planes", f"Plan {int(st.session_state['plan'])} de {n - 1} del frente",
+        "Elige uno de los tres planes de Kanan, escribe otro número o haz clic en un punto de la "
+        "gráfica. El mapa, el incendio simulado y las cifras siguen al plan elegido.",
+    ), unsafe_allow_html=True)  # fmt: skip
+    base = resultado.metodo(SIN_BRECHAS)
+    colores = dict(zip(resultado.elegidos, estilo.COLORES_PLANES, strict=True))
+    columnas = st.columns([1, 1, 1, 0.8])
+    for columna, (clave, indice) in zip(columnas, resultado.elegidos.items(), strict=False):
+        plan_k = resultado.metodo(nombre_kanan(clave))
+        elegido = int(st.session_state["plan"]) == indice
+        with columna, st.container(key=f"tarjeta-{'destacada-' if elegido else ''}{clave}"):
+            st.markdown(tema.tarjeta_plan_html(
+                NOMBRES[clave], colores[clave], "", plan_k.area_media,
+                plan_k.reduccion_frente_a(base), plan_k.costo_medio,
+                "Elegido" if elegido else None, compacta=True,
+            ), unsafe_allow_html=True)  # fmt: skip
+            st.button("Ver este plan", key=f"elegir-{clave}", on_click=elegir_plan,
+                      args=(indice,), type="primary" if elegido else "secondary",
+                      width="stretch")  # fmt: skip
+    columnas[-1].number_input("Otro plan del frente", 0, n - 1, key="plan")
     plan = int(st.session_state["plan"])
 
     izquierda, derecha = st.columns([1.15, 1])

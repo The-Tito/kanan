@@ -325,6 +325,7 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
 .k-plan-nombre {{ display: flex; align-items: center; gap: 8px; font-weight: 600; }}
 .k-punto {{ width: 12px; height: 12px; border-radius: 50%; display: inline-block; }}
 .k-pildora {{
+  white-space: nowrap;
   display: inline-block; padding: 3px 10px; border-radius: 99px; font: 600 12px var(--texto);
   background: var(--b100); color: var(--bosque);
 }}
@@ -414,14 +415,14 @@ def portada_html(eyebrow: str, titular: str, texto: str) -> str:
 
 def tarjeta_plan_html(
     nombre: str, color: str, descripcion: str, area_ha: float, reduccion: float, costo: float,
-    pildora: str | None = None,
+    pildora: str | None = None, compacta: bool = False,
 ) -> str:  # fmt: skip
     """Contenido de la tarjeta de un plan; el botón que lo abre lo pone Streamlit debajo."""
     marca = f'<span class="k-pildora">{escape(pildora)}</span>' if pildora else ""
+    texto = "" if compacta else f'<div class="k-plan-texto">{escape(descripcion)}</div>'
     return (
         f'<div class="k-plan-cab"><span class="k-plan-nombre"><i class="k-punto" '
-        f'style="background:{color}"></i>{escape(nombre)}</span>{marca}</div>'
-        f'<div class="k-plan-texto">{escape(descripcion)}</div>'
+        f'style="background:{color}"></i>{escape(nombre)}</span>{marca}</div>{texto}'
         f'<div class="k-cifra">{area_ha:,.0f} <small>ha</small></div>'
         f'<div class="k-dato"><span>Reducción</span><b>{reduccion:.1%}</b></div>'
         f'<div class="k-dato"><span>Costo</span><b>{_pesos(costo)}</b></div>'
