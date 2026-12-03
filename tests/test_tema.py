@@ -65,3 +65,29 @@ def test_las_figuras_usan_la_paleta_y_la_tipografia_de_la_app():
     assert plt.rcParams["figure.facecolor"] == estilo.SUPERFICIE == tema.SUPERFICIE.lower()
     assert estilo.TINTA == tema.TINTA.lower() and estilo.COLOR_LLAMAS == tema.LLAMA.lower()
     assert tema.COLORES_PLANES == estilo.COLORES_PLANES
+
+
+def test_sin_resultado_se_esta_configurando():
+    assert tema.paso_activo(False, None) == 1
+    assert tema.paso_activo(False, "Datos") == 1  # sin resultado no hay secciones que valgan
+
+
+def test_con_resultado_el_paso_sigue_a_la_seccion():
+    assert tema.paso_activo(True, None) == 2
+    assert tema.paso_activo(True, "Resultado") == 2
+    assert tema.paso_activo(True, "Explorar planes") == 3
+    assert tema.paso_activo(True, "Zona de estudio") == 0
+    assert tema.paso_activo(True, "Una sección que no existe") == 2
+
+
+def test_el_indicador_marca_hechos_activo_y_pendientes():
+    html = tema.pasos_html(2)
+    assert html.count("k-paso ") == 4 and html.count("k-paso hecho") == 2
+    assert html.count("k-paso activo") == 1 and html.count("✓") == 2
+    assert [n for n in tema.PASOS if n in html] == list(tema.PASOS)
+
+
+def test_la_cabecera_lleva_el_logo_y_los_pasos_en_una_sola_linea():
+    html = tema.cabecera_html(True, "Resultado")
+    assert "<svg" in html and "k-marca" in html and "k-pasos" in html
+    assert "\n" not in html  # una línea con sangría de 4 o más la leería Markdown como código

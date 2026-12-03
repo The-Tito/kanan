@@ -501,7 +501,7 @@ def main() -> None:
                 st.session_state.pop(clave, None)
 
     resultado: ResultadoCorrida | None = st.session_state.get("resultado")
-    st.title("Kanan")
+    tema.cabecera(resultado is not None, st.session_state.get("seccion"))
     st.caption("Dónde construir brechas cortafuego, decidido por un algoritmo genético "
                "multiobjetivo. Prototipo de apoyo a la decisión: no es una recomendación "
                "operativa.")  # fmt: skip

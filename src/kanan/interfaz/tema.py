@@ -250,6 +250,31 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
 .st-key-seccion [role="radiogroup"] label:has(input:checked) p {{
   color: var(--bosque); font-weight: 600;
 }}
+
+/* Cabecera ---------------------------------------------------------------------------- */
+.k-cabecera {{
+  display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 4px 0 18px;
+  border-bottom: 1px solid var(--linea); margin-bottom: 18px;
+}}
+.k-marca {{
+  display: flex; align-items: center; gap: 10px; font: 600 28px/1 var(--titulos);
+  letter-spacing: -0.02em; color: var(--tinta);
+}}
+.k-marca small {{
+  font: 400 13px/1.2 var(--texto); letter-spacing: 0; color: var(--t2); margin-left: 4px;
+}}
+.k-pasos {{ display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }}
+.k-paso {{
+  display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
+  font: 500 14px var(--texto); color: var(--t2);
+}}
+.k-paso i {{
+  font-style: normal; width: 22px; height: 22px; border-radius: 50%; background: var(--linea);
+  color: var(--tinta); display: grid; place-items: center; font-size: 12px; font-weight: 600;
+}}
+.k-paso.activo {{ background: var(--b100); color: var(--bosque); font-weight: 600; }}
+.k-paso.activo i {{ background: var(--bosque); color: #fff; }}
+.k-paso.hecho i {{ background: var(--b500); color: #fff; }}
 """
 
 
@@ -258,3 +283,46 @@ def aplicar() -> None:
     import streamlit as st
 
     st.markdown(f"<style>{css()}</style>", unsafe_allow_html=True)
+
+
+# --- Cabecera ----------------------------------------------------------------------------
+PASOS = ("Zona", "Configurar", "Resultado", "Explorar")
+# Paso al que pertenece cada sección. «Evolución» y «Datos» completan el resultado.
+_PASO_DE_SECCION = {
+    "Resultado": 2,
+    "Explorar planes": 3,
+    "Evolución": 2,
+    "Zona de estudio": 0,
+    "Datos": 2,
+}
+
+
+def paso_activo(hay_resultado: bool, seccion: str | None) -> int:
+    """Índice del paso en curso: sin resultado se está configurando; con él, manda la sección."""
+    if not hay_resultado:
+        return 1
+    return _PASO_DE_SECCION.get(seccion or "Resultado", 2)
+
+
+def pasos_html(activo: int) -> str:
+    """Indicador de pasos: los anteriores al activo van marcados como hechos."""
+    piezas = []
+    for i, nombre in enumerate(PASOS):
+        estado = "activo" if i == activo else "hecho" if i < activo else ""
+        marca = "✓" if i < activo else str(i + 1)
+        piezas.append(f'<span class="k-paso {estado}"><i>{marca}</i>{nombre}</span>')
+    return f'<nav class="k-pasos" aria-label="Pasos">{"".join(piezas)}</nav>'
+
+
+def cabecera_html(hay_resultado: bool, seccion: str | None) -> str:
+    activo = paso_activo(hay_resultado, seccion)
+    return (
+        '<div class="k-cabecera"><div class="k-marca">'
+        f"{logo_svg(34, 'kc')}<span>Kanan</span></div>{pasos_html(activo)}</div>"
+    )
+
+
+def cabecera(hay_resultado: bool, seccion: str | None) -> None:
+    import streamlit as st
+
+    st.markdown(cabecera_html(hay_resultado, seccion), unsafe_allow_html=True)
