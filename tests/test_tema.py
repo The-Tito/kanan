@@ -48,11 +48,11 @@ def test_las_opciones_de_streamlit_van_en_pares_y_con_la_paleta():
 
 def test_la_hoja_de_estilos_solo_usa_colores_de_la_paleta_o_neutros():
     css = tema.css()
-    assert "@import url" in css and "Fraunces" in css and "Inter" in css
+    assert "@import url" in css and "IBM+Plex+Sans" in css and "Fraunces" not in css
     permitidos = {c.lower() for c in _colores(open(tema.__file__, encoding="utf-8").read())}
     permitidos |= {"#fff", "#ffffff"}
     ajenos = {c.lower() for c in _colores(css)} - permitidos
-    assert ajenos <= {"#ece8db", "#e6eff7", "#163f63", "#5e3e00", "#f8e2e0", "#7a1812", "#17402e"}
+    assert not ajenos, ajenos
 
 
 def test_las_figuras_usan_la_paleta_y_la_tipografia_de_la_app():
@@ -61,7 +61,7 @@ def test_las_figuras_usan_la_paleta_y_la_tipografia_de_la_app():
     from kanan.salidas import estilo
 
     estilo.aplicar()
-    assert plt.rcParams["font.family"][0] in {"Inter", "DejaVu Sans"}
+    assert plt.rcParams["font.family"][0] in {"IBM Plex Sans", "Inter", "DejaVu Sans"}
     assert plt.rcParams["figure.facecolor"] == estilo.SUPERFICIE == tema.SUPERFICIE.lower()
     assert estilo.TINTA == tema.TINTA.lower() and estilo.COLOR_LLAMAS == tema.LLAMA.lower()
     assert tema.COLORES_PLANES == estilo.COLORES_PLANES
@@ -91,7 +91,7 @@ def test_los_textos_de_las_piezas_se_escapan():
 def test_las_barras_son_proporcionales_al_mayor_valor():
     html = tema.barras_html("t", "s", [("a", 100.0, "#111111"), ("b", 50.0, "#222222")])
     assert "width:100.0%" in html and "width:50.0%" in html
-    assert "<b>100</b>" in html and tema.barras_html("t", "s", []).count("k-barra\"") == 0
+    assert "<b>100</b>" in html and tema.barras_html("t", "s", []).count('k-barra"') == 0
 
 
 def test_la_tarjeta_compacta_omite_la_descripcion():
@@ -99,7 +99,7 @@ def test_la_tarjeta_compacta_omite_la_descripcion():
     assert "descripción larga" not in corta and "k-plan-texto" not in corta
 
 
-def test_si_inter_no_esta_instalada_las_figuras_no_la_piden(monkeypatch):
+def test_las_figuras_solo_piden_fuentes_instaladas(monkeypatch):
     """Pedir una fuente ausente llena la consola de avisos «findfont» (pasaba en Windows)."""
     from types import SimpleNamespace
 
@@ -113,6 +113,9 @@ def test_si_inter_no_esta_instalada_las_figuras_no_la_piden(monkeypatch):
     con_inter = [SimpleNamespace(name="Inter"), SimpleNamespace(name="DejaVu Sans")]
     monkeypatch.setattr(font_manager.fontManager, "ttflist", con_inter)
     assert estilo._familias() == ["Inter", "DejaVu Sans"]
+    con_plex = [SimpleNamespace(name="IBM Plex Sans"), *con_inter]
+    monkeypatch.setattr(font_manager.fontManager, "ttflist", con_plex)
+    assert estilo._familias() == ["IBM Plex Sans", "Inter", "DejaVu Sans"]
 
 
 def test_la_marca_lleva_el_logo_y_el_nombre_en_una_sola_linea():
@@ -139,5 +142,45 @@ def test_la_rosa_de_vientos_dibuja_el_sector_elegido():
     assert "A80 80 0 0 1" in cruzando
     assert "A80 80 0 1 1" in tema.rosa_de_vientos_html(0, 270)  # más de media vuelta
     completa = tema.rosa_de_vientos_html(0, 360)
-    assert 'r="80" fill="#C2410C"' in completa
-    assert "<path d=\"M100 100" not in tema.rosa_de_vientos_html(90, 90)  # sin abertura
+    assert 'r="80" fill="#C2410C"' in completa and "<line" not in completa
+    assert '<path d="M100 100' not in tema.rosa_de_vientos_html(90, 90)  # sin abertura
+
+
+def test_la_rosa_lleva_una_flecha_hacia_donde_sopla_el_viento():
+    # Sector de 120° a 240°: la flecha apunta al sur (abajo), desde arriba del centro.
+    html = tema.rosa_de_vientos_html(120, 240)
+    assert '<line x1="100.0" y1="70.0" x2="100.0" y2="162.0"' in html
+    assert "hacia el sector" in html
+
+
+def test_la_franja_muestra_los_datos_y_el_estado():
+    html = tema.franja_html([("Zona", "<i>Costa</i>"), ("Presupuesto", "$1")], ("aviso", "Cambios"))
+    assert html.count("<small>") == 2 and "&lt;i&gt;Costa" in html
+    assert 'k-estado aviso">Cambios' in html
+    assert "k-estado" not in tema.franja_html([("a", "b")])
+
+
+def test_la_revision_marca_cada_nivel():
+    html = tema.revision_html([("ok", "Zona", "lista"), ("aviso", "Dinero", "<poco>")])
+    assert '<div class="ok"><i>✓</i>' in html and '<div class="aviso"><i>!</i>' in html
+    assert "&lt;poco&gt;" in html
+
+
+def test_la_tabla_marca_el_mejor_valor_y_la_columna_elegida():
+    html = tema.tabla_html([("A", "#111111"), ("B", "#222222")],
+                           [("Área", "ha", ["10", "20"], 0), ("Costo", "", ["5", "3"], None)],
+                           elegida=1)  # fmt: skip
+    assert '<td class="mejor">10</td>' in html and '<td class="elegido">20</td>' in html
+    assert '<th class="elegido">' in html and "<small>ha</small>" in html
+
+
+def test_las_cifras_resaltan_las_que_se_piden():
+    html = tema.cifras_html(
+        [("Con el plan", "951", "ha", True), ("Sin brechas", "1,356", "ha", False)]
+    )
+    assert html.count('class="bien"') == 1 and "951 <em>ha</em>" in html
+
+
+def test_la_tarjeta_puede_mostrar_el_uso_del_presupuesto():
+    html = tema.tarjeta_plan_html("P", "#000000", "t", 1, 0, 175_000, presupuesto=350_000)
+    assert "Del presupuesto" in html and "50%" in html
