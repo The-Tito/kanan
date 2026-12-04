@@ -195,6 +195,27 @@ class TrazadorBrechas:
             )  # fmt: skip
         return PlanesTrazados(mascaras, costos, impactos)
 
+    def por_brecha(self, cromosoma: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Costo, impacto y celdas desmontadas de cada brecha de un plan, por separado.
+
+        Usa el mismo trazado que ``trazar``; solo lee. Si dos brechas se cruzan, la celda del
+        cruce cuenta en las dos, así que la suma puede pasar un poco del costo del plan.
+        """
+        c = self.config
+        brechas = np.ascontiguousarray(self.brechas(cromosoma)[0], dtype=np.float64)
+        k = brechas.shape[0]
+        costos, impactos, celdas = np.empty(k), np.empty(k), np.empty(k, dtype=np.int64)
+        with CANDADO:
+            for i in range(k):
+                mascara = np.zeros(self.mapa.forma, dtype=np.bool_)
+                costos[i], impactos[i] = _trazar(
+                    brechas[i : i + 1], 1.0, c.longitud_min_m, c.longitud_max_m,
+                    self._construible, self.costo_por_metro, self.impacto_por_metro,
+                    self.mapa.tam_celda_m, mascara,
+                )  # fmt: skip
+                celdas[i] = mascara.sum()
+        return costos, impactos, celdas
+
     def poblacion_aleatoria(self, n: int, rng: np.random.Generator) -> np.ndarray:
         """Planes al azar dentro de los rangos, ya reparados."""
         inferior, superior = self.limites()

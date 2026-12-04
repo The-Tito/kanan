@@ -86,3 +86,24 @@ def test_ajustar_al_presupuesto_lo_aprovecha(mapa):
     costos = trazador.trazar(trazador.ajustar_al_presupuesto(poblacion)).costos
     assert (costos <= trazador.config.presupuesto + 1e-6).all()
     assert np.median(costos) > 0.95 * trazador.config.presupuesto
+
+
+def test_por_brecha_reparte_el_costo_del_plan_entre_sus_brechas(mapa):
+    """Con brechas que no se cruzan, las partes suman el plan; cada una se mide por separado."""
+    config = ConfigBrechas(k=2, longitud_min_m=100.0, longitud_max_m=10_000.0)
+    trazador = TrazadorBrechas(mapa_uniforme(), config)
+    plan = np.array([1000.0, 550.0, 0.0, 2000.0, 1000.0, 3050.0, 0.0, 1000.0])
+    costos, impactos, celdas = trazador.por_brecha(plan)
+    assert costos == pytest.approx([2000.0 * COSTO_SELVA, 1000.0 * COSTO_SELVA])
+    assert celdas.tolist() == [20, 10]
+    total = trazador.trazar(plan)
+    assert costos.sum() == pytest.approx(total.costos[0])
+    assert impactos.sum() == pytest.approx(total.impactos[0])
+    assert celdas.sum() == total.mascaras[0].sum()
+
+    # En un mapa real tampoco se cobra nada fuera de lo que cobra el plan completo.
+    trazador = TrazadorBrechas(mapa, ConfigBrechas())
+    inferior, superior = trazador.limites()
+    plan = trazador.reparar(np.random.default_rng(3).uniform(inferior, superior))[0]
+    costos, _, _ = trazador.por_brecha(plan)
+    assert costos.sum() >= trazador.trazar(plan).costos[0] - 1e-6
