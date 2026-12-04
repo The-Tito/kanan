@@ -250,3 +250,15 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
   a las de antes.
 - Sigue en local; no se ha subido a GitHub.
 
+## 2026-12-04 · Interfaz operativa (`feature/interfaz-operativa`)
+
+- Se pensó la app para una institución de manejo del fuego sin perder lo de algoritmos
+  genéticos (ADR 022, plan 12). Pasos Zona, Parámetros, Planes y Análisis; los identificadores
+  internos no cambian.
+- Se encontró que la app etiquetaba el viento como «Sopla desde» cuando el modelo usa el azimut
+  hacia donde sopla; ahora se nombra «hacia», con rumbo en palabras y flecha en la rosa.
+- Nuevo `TrazadorBrechas.por_brecha` (solo lectura, mismo trazado) para la ficha de brechas, y
+  `interfaz/lectura.py` con rumbos, viento, ficha y alcance del presupuesto.
+- `tests/test_app.py` se ajustó a las claves nuevas y suma una prueba de la ficha; nuevas
+  `tests/test_lectura.py`. Las capturas de la UI anterior quedan solo en local.
+

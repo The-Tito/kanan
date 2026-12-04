@@ -60,13 +60,15 @@ algoritmo y permite explorar el resultado sin generar archivos:
 .venv/bin/kanan app
 ```
 
-- **Resultado:** comparación con los métodos de referencia en incendios nuevos.
-- **Explorar planes:** haz clic en cualquier plan del frente de Pareto para verlo en el mapa,
-  con sus objetivos, y reproduce un incendio completo (o recórrelo paso a paso) sin y con
-  sus brechas.
-- **Evolución:** objetivos e hipervolumen por generación.
-- **Zona de estudio:** el mapa sintético y la zona real en Google Maps.
-- **Datos:** descarga de las tablas en CSV.
+- **Zona:** mapa sintético o una zona de Chiapas con datos de INEGI, su riesgo de ignición y
+  la zona real en Google Maps.
+- **Parámetros:** presupuesto y brechas, viento (dirección hacia la que sopla) y ajustes del
+  algoritmo genético, con una revisión de cuánto alcanza el presupuesto antes de ejecutar.
+- **Planes:** los tres planes de Kanan comparados dato por dato, el mapa y la ficha de brechas
+  del plan elegido (inicio, fin, rumbo, longitud y costo), un incendio reproducido sin y con
+  las brechas, la probabilidad de quema y la comparación con los métodos de referencia.
+- **Análisis:** el frente de Pareto completo (haz clic en un plan para verlo), la evolución por
+  generación, la validación en incendios nuevos y la descarga de datos en CSV.
 
 ### Línea de comandos
 

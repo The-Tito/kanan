@@ -6,6 +6,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Cambiado
 
+- Interfaz operativa (ADR 022, plan 12): los pasos son Zona, Parámetros, Planes y Análisis.
+  «Planes» reúne lo necesario para decidir (cifras clave, tres tarjetas, tabla comparativa,
+  mapa, ficha de brechas, prueba con un incendio, probabilidad de quema y métodos de referencia)
+  y «Análisis» lo del algoritmo (frente de Pareto, evolución, validación y datos). Una franja de
+  contexto dice qué corrida se ve y si sigue al día. Aspecto nuevo: fondo neutro, barra de mando
+  oscura, IBM Plex Sans y Plex Mono y un solo acento verde.
+- El viento se presenta como dirección **hacia** la que sopla, con el rumbo en palabras y su
+  nombre meteorológico; antes la app decía «Sopla desde» aunque el modelo usa «hacia».
+
 - La app guía la corrida en cuatro pasos (Zona, Configurar, Resultado, Explorar) con una pantalla
   de progreso al ejecutar, planes llamados «Más protección», «Más equilibrado» y «Más barato»,
   historial y comparación de corridas, aviso de «Cambios sin ejecutar» y animación del incendio
@@ -28,6 +37,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Agregado
 
+- Ficha de brechas del plan elegido: inicio y fin (km y, con INEGI, latitud y longitud), rumbo,
+  longitud, celdas y costo de cada brecha, descargable en CSV (`TrazadorBrechas.por_brecha`).
+- Revisión antes de ejecutar: alcance del presupuesto con el costo medio de desmonte de la
+  zona, viento descrito en palabras y tiempo estimado.
+- `kanan.interfaz.lectura`: rumbos, viento, ficha y alcance del presupuesto, sin Streamlit.
 - Vista de mapa «Suave» (bordes suaves y relieve sombreado) junto a «Cuadrícula», que no cambia;
   las cifras siguen saliendo de las celdas (`salidas/mapas_suaves.py`).
 - `docs/formulas.md`: todas las fórmulas del sistema (fuego, escenarios, costo, impacto
