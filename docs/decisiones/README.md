@@ -26,3 +26,4 @@ consecuencias. Una decisión no se edita para cambiarla: se agrega otra que la r
 | [019](019-zonas-nucleo-de-conanp.md) | Zonas núcleo de CONANP, densidad en tres niveles y aviso de zona sin valor | Aceptada |
 | [020](020-rediseno-visual-del-frontend.md) | Rediseño visual del frontend dentro de Streamlit | Aceptada |
 | [021](021-flujo-por-pasos-del-frontend.md) | Flujo por pasos y vista «Suave» en el frontend | Aceptada |
+| [022](022-interfaz-operativa.md) | Interfaz operativa: planes para decidir, análisis aparte y viento sin ambigüedad | Aceptada |

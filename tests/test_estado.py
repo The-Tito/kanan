@@ -25,7 +25,7 @@ def test_iniciar_pone_solo_lo_que_falta():
     assert sesion["presupuesto"] == 300_000
     assert sesion["k"] == Config().brechas.k
     assert sesion["estilo_mapa"] == "Cuadrícula"
-    assert sesion["explorar_vista"] == "Planes"
+    assert sesion["explorar_vista"] == "Frente de Pareto"
     assert "poblacion-0" in sesion and "busqueda-0" in sesion
 
 

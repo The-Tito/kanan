@@ -1,6 +1,7 @@
 """Estilo común de las figuras.
 
-Paleta «Bosque y brasa» y tipografía Inter. Los planes de Kanan llevan colores categóricos en
+Paleta de la app (ADR 022) y tipografía IBM Plex Sans, o Inter si no está instalada. Los planes
+de Kanan llevan colores categóricos en
 orden fijo (azul, ámbar, cielo), distinguibles también con daltonismo. El color sigue a la
 entidad: cada plan conserva el suyo en todas las figuras, y los métodos de referencia van en gris.
 """
@@ -13,12 +14,12 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
 
-SUPERFICIE = "#fcfbf7"
-TINTA = "#17231c"
-TINTA_SECUNDARIA = "#4b5a50"
-TINTA_TENUE = "#8b948a"
-REJILLA = "#e9e5d8"
-EJE = "#ddd8c8"
+SUPERFICIE = "#fbfcfb"
+TINTA = "#14201a"
+TINTA_SECUNDARIA = "#46524b"
+TINTA_TENUE = "#6f7a73"
+REJILLA = "#e3e8e4"
+EJE = "#d3d9d5"
 
 SERIE_1, SERIE_2, SERIE_3 = "#2a5fa8", "#e69f00", "#56b4e9"
 COLORES_PLANES = (SERIE_1, SERIE_2, SERIE_3)
@@ -29,7 +30,7 @@ COLOR_LLAMAS = "#e8431f"
 COLOR_QUEMADO = "#3a3836"
 MAPA_PROBABILIDAD = "Oranges"
 
-FUENTES = ["Inter", "DejaVu Sans"]
+FUENTES = ["IBM Plex Sans", "Inter", "DejaVu Sans"]
 
 
 def _familias() -> list[str]:
