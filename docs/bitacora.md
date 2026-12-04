@@ -261,7 +261,12 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
   `interfaz/lectura.py` con rumbos, viento, ficha y alcance del presupuesto.
 - `tests/test_app.py` se ajustó a las claves nuevas y suma una prueba de la ficha; nuevas
   `tests/test_lectura.py`. Las capturas de la UI anterior quedan solo en local.
-- Pendiente: elegir la interfaz definitiva. La propuesta A es la implementada en esta rama; la
-  B (tablero de tarjetas con paisaje, Geist y planes en tres verdes) solo existe como diseño en
-  el lienzo de Claude. La rama no se ha fusionado a `develop` ni subido a GitHub.
+- Se comparó con la interfaz de `feature/rediseno-frontend` y se decidió quedarse con esta tal
+  cual; las propuestas de diseño A y B del lienzo de Claude quedan solo como referencia.
+
+## 2026-12-04 · Certificados de INEGI (`feature/certificados-inegi`)
+
+- El mapa de INEGI fallaba con `CERTIFICATE_VERIFY_FAILED`: el Python de python.org en macOS no
+  trae certificados raíz. Las consultas usan ahora los de `certifi` y un certificado inválido ya
+  no se reintenta.
 
