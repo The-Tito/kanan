@@ -15,6 +15,7 @@ from kanan.dominio import catalogos as cat
 from kanan.dominio.mapa import Mapa
 from kanan.dominio.plan import ANGULO, LONGITUD, X, Y
 from kanan.salidas import estilo
+from kanan.salidas.mapas_suaves import capa_fuego_suave, vegetacion_suave
 
 CUADROS_POR_SEGUNDO = 6
 
@@ -23,12 +24,23 @@ def _extension_km(mapa: Mapa) -> tuple[float, float, float, float]:
     return (0.0, mapa.ancho_m / 1000.0, mapa.alto_m / 1000.0, 0.0)
 
 
-def dibujar_fondo(ax, mapa: Mapa, alfa: float = 1.0) -> None:
-    """Vegetación, relieve, caminos, zona núcleo y poblados."""
+def _interpolacion(suave: bool) -> str:
+    return "bilinear" if suave else "nearest"
+
+
+def dibujar_fondo(ax, mapa: Mapa, alfa: float = 1.0, suave: bool = False) -> None:
+    """Vegetación, relieve, caminos, zona núcleo y poblados.
+
+    Con ``suave`` la vegetación se pinta con bordes suaves y relieve sombreado (vista «Suave»);
+    sin él es la cuadrícula de celdas de siempre.
+    """
     colores = ListedColormap([v.color for v in cat.VEGETACION])
     extension = _extension_km(mapa)
-    ax.imshow(mapa.vegetacion, cmap=colores, vmin=-0.5, vmax=len(cat.VEGETACION) - 0.5,
-              extent=extension, interpolation="nearest", alpha=alfa)  # fmt: skip
+    if suave:
+        ax.imshow(vegetacion_suave(mapa), extent=extension, interpolation="bilinear", alpha=alfa)
+    else:
+        ax.imshow(mapa.vegetacion, cmap=colores, vmin=-0.5, vmax=len(cat.VEGETACION) - 0.5,
+                  extent=extension, interpolation="nearest", alpha=alfa)  # fmt: skip
     km_x = (np.arange(mapa.forma[1]) + 0.5) * mapa.tam_celda_m / 1000.0
     km_y = (np.arange(mapa.forma[0]) + 0.5) * mapa.tam_celda_m / 1000.0
     ax.contour(km_x, km_y, mapa.elevacion, levels=8, colors="#00000030", linewidths=0.5)
@@ -84,11 +96,11 @@ TITULO_MAPA = {"sintetico": "Área de estudio (mapa sintético)",
 
 
 def figura_mapa(mapa: Mapa, ruta: Path, brechas: np.ndarray | None = None,
-                titulo: str | None = None) -> None:  # fmt: skip
+                titulo: str | None = None, suave: bool = False) -> None:  # fmt: skip
     titulo = titulo or TITULO_MAPA[mapa.origen]
     estilo.aplicar()
     figura, ax = plt.subplots(figsize=(8.2, 6.2))
-    dibujar_fondo(ax, mapa)
+    dibujar_fondo(ax, mapa, suave=suave)
     if brechas is not None:
         dibujar_brechas(ax, brechas)
     ax.set_title(titulo)
@@ -97,13 +109,13 @@ def figura_mapa(mapa: Mapa, ruta: Path, brechas: np.ndarray | None = None,
     return estilo.guardar(figura, ruta)
 
 
-def figura_riesgo(mapa: Mapa, ruta: Path | None = None):
+def figura_riesgo(mapa: Mapa, ruta: Path | None = None, suave: bool = False):
     """Probabilidad de ignición de la base de conocimiento."""
     estilo.aplicar()
     figura, ax = plt.subplots(figsize=(6.6, 5.4))
     relativa = mapa.prob_ignicion / mapa.prob_ignicion.max()
     imagen = ax.imshow(relativa, cmap=estilo.MAPA_PROBABILIDAD, extent=_extension_km(mapa),
-                       vmin=0, vmax=1, interpolation="nearest")  # fmt: skip
+                       vmin=0, vmax=1, interpolation=_interpolacion(suave))  # fmt: skip
     ax.set_aspect("equal")
     ax.grid(False)
     ax.set_xlabel("km (oeste → este)")
@@ -114,7 +126,8 @@ def figura_riesgo(mapa: Mapa, ruta: Path | None = None):
 
 
 def figura_probabilidad(mapa: Mapa, sin_brechas: np.ndarray, con_brechas: np.ndarray,
-                        brechas: np.ndarray, titulo: str, ruta: Path | None = None):  # fmt: skip
+                        brechas: np.ndarray, titulo: str, ruta: Path | None = None,
+                        suave: bool = False):  # fmt: skip
     """Fracción de escenarios en que arde cada celda, sin y con el plan."""
     estilo.aplicar()
     figura, ejes = plt.subplots(1, 2, figsize=(11, 4.9), sharey=True)
@@ -122,7 +135,8 @@ def figura_probabilidad(mapa: Mapa, sin_brechas: np.ndarray, con_brechas: np.nda
     paneles = (("Sin brechas", sin_brechas, None), ("Con el plan", con_brechas, brechas))
     for ax, (nombre, probabilidad, plan) in zip(ejes, paneles, strict=True):
         imagen = ax.imshow(probabilidad, cmap=estilo.MAPA_PROBABILIDAD, vmin=0, vmax=maximo,
-                           extent=_extension_km(mapa), interpolation="nearest")  # fmt: skip
+                           extent=_extension_km(mapa),
+                           interpolation=_interpolacion(suave))  # fmt: skip
         if plan is not None:
             dibujar_brechas(ax, plan, numerar=False)
         ax.set_xlim(0, mapa.ancho_m / 1000.0)
@@ -137,8 +151,10 @@ def figura_probabilidad(mapa: Mapa, sin_brechas: np.ndarray, con_brechas: np.nda
     return estilo.guardar(figura, ruta)
 
 
-def _capa_fuego(t_ignicion: np.ndarray, paso: int) -> np.ndarray:
+def _capa_fuego(t_ignicion: np.ndarray, paso: int, suave: bool = False) -> np.ndarray:
     """Imagen RGBA: transparente sin arder, rojo en llamas, gris oscuro ya quemado."""
+    if suave:
+        return capa_fuego_suave(t_ignicion, paso)
     capa = np.zeros((*t_ignicion.shape, 4))
     capa[(t_ignicion >= 0) & (t_ignicion < paso)] = to_rgba(estilo.COLOR_QUEMADO, 0.92)
     capa[t_ignicion == paso] = to_rgba(estilo.COLOR_LLAMAS)
