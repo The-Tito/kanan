@@ -302,7 +302,10 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
 .st-key-nav-corridas button {{
   border: 1px solid var(--mando-linea); justify-content: center; color: var(--mando-texto);
 }}
-[class*="st-key-nav-"] button:disabled {{ opacity: 0.4; background: transparent; }}
+[class*="st-key-nav-"] button:disabled, [class*="st-key-nav-"] button:disabled p {{
+  opacity: 1; background: transparent; color: rgba(163, 179, 170, .5) !important;
+}}
+[class*="st-key-nav-"] button:disabled {{ border-color: var(--mando-linea); }}
 
 /* Franja de contexto -------------------------------------------------------------------- */
 .k-franja {{
@@ -334,8 +337,12 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
   background: var(--sup); border: 1px solid var(--linea); border-radius: var(--radio);
   padding: 18px 20px; gap: 0.55rem;
 }}
+.k-panel-cab {{ margin: 0 0 6px; }}
 .k-panel-titulo {{ font: 600 17px/1.25 var(--texto); margin: 0; }}
-.k-panel-texto {{ color: var(--t2); font-size: 14px; margin: 2px 0 6px; }}
+.k-panel-texto {{ color: var(--t2); font-size: 14px; margin: 2px 0 0; }}
+[class*="st-key-tarjeta-"] .stButton > button:disabled {{
+  opacity: 1; color: var(--bosque); background: var(--b100); border-color: var(--b100);
+}}
 
 /* Tarjetas de plan ------------------------------------------------------------------------ */
 [class*="st-key-tarjeta-"] .stButton {{ margin-top: 6px; }}
@@ -540,8 +547,9 @@ def portada_html(eyebrow: str, titular: str, texto: str = "") -> str:
 
 def panel_titulo_html(titulo: str, texto: str = "") -> str:
     """Título y frase de un panel (más chicos que los de la página)."""
-    abajo = f'<p class="k-panel-texto">{escape(texto)}</p>' if texto else ""
-    return f'<p class="k-panel-titulo">{escape(titulo)}</p>{abajo}'
+    abajo = f'<div class="k-panel-texto">{escape(texto)}</div>' if texto else ""
+    titulo_html = f'<div class="k-panel-titulo">{escape(titulo)}</div>'
+    return f'<div class="k-panel-cab">{titulo_html}{abajo}</div>'
 
 
 def resumen_html(filas: list[tuple[str, str]]) -> str:

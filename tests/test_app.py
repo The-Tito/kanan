@@ -1,7 +1,8 @@
 """Pruebas de la aplicación interactiva, sin navegador.
 
-La app guía la corrida en pasos (zona, configurar, resultado, explorar) y deja las corridas
-anteriores en una lista. Estas pruebas recorren ese flujo con ``AppTest`` y una corrida diminuta.
+La app guía la corrida en pasos (Zona, Parámetros, Planes y Análisis; internamente zona,
+configurar, resultado y explorar) y deja las corridas anteriores en una lista. Estas pruebas
+recorren ese flujo con ``AppTest`` y una corrida diminuta.
 """
 
 from pathlib import Path
@@ -90,13 +91,14 @@ def test_la_configuracion_se_conserva_al_cambiar_de_paso():
     assert app.slider(key="k").value == 9
 
 
-def test_el_flujo_completo_termina_en_un_plan_explorable(con_resultado):
+def test_el_flujo_completo_termina_en_los_planes(con_resultado):
     app = con_resultado
     assert app.session_state["paso"] == "resultado"
     assert app.session_state["corrida_actual"] == 1
     assert not app.session_state["ejecutando"]
     assert "ha" in app.metric[0].value
     assert not avisos_de_cambios(app)
+    assert any("Corrida 1 · al día" in m.value for m in app.markdown)
 
     # La cabecera marca como hechos los dos primeros pasos y abre todos.
     claves = {b.key: b for b in app.button}
@@ -105,40 +107,52 @@ def test_el_flujo_completo_termina_en_un_plan_explorable(con_resultado):
     assert not claves["nav-pendiente-explorar"].disabled
     assert claves["nav-corridas"].label == "Corridas · 1"
 
-    # Las tres tarjetas de plan abren «Explorar» en el plan que eligió Kanan.
+    # Se abre en el plan de más protección; las tarjetas eligen otro sin salir de «Planes».
     resultado = app.session_state["resultado"]
-    for clave in (MENOR_AREA, EQUILIBRADO, MENOR_COSTO):
-        app.button(key=f"ver-{clave}").click().run()
+    assert app.session_state["plan_elegido"] == resultado.elegidos[MENOR_AREA]
+    assert app.button(key=f"elegir-{MENOR_AREA}").disabled
+    for clave in (EQUILIBRADO, MENOR_COSTO, MENOR_AREA):
+        app.button(key=f"elegir-{clave}").click().run()
         assert not app.exception, clave
-        assert app.session_state["paso"] == "explorar"
-        assert app.session_state["plan"] == resultado.elegidos[clave]
-        app = ir(app, "resultado")
-
-    app.button(key="explorar-recomendado").click().run()
-    assert app.session_state["plan"] == resultado.elegidos[MENOR_AREA]
+        assert app.session_state["paso"] == "resultado"
+        assert app.session_state["plan_elegido"] == resultado.elegidos[clave]
+        assert app.button(key=f"elegir-{clave}").disabled
 
 
-def test_explorar_dibuja_cada_vista_y_deja_cambiar_de_plan(con_resultado):
-    app = con_resultado.button(key="explorar-recomendado").click().run()
-    assert not app.exception
+def test_la_ficha_da_una_fila_por_brecha_con_rumbo_y_costo(con_resultado):
+    app = con_resultado
+    k = app.session_state["resultado"].sistema.config.brechas.k
+    ficha = app.dataframe[0].value
+    assert len(ficha) == k
+    assert {"Brecha", "Inicio · este (km)", "Fin · sur (km)", "Rumbo", "Costo ($)"} <= set(ficha)
+    assert "Inicio · lat" not in ficha  # sin INEGI no hay coordenadas geográficas
+    assert any("Descargar ficha" in b.label for b in app.get("download_button"))
+
+
+def test_el_analisis_dibuja_cada_vista_y_lleva_un_plan_a_planes(con_resultado):
+    app = ir(con_resultado, "explorar")
     assert app.session_state["paso"] == "explorar"
-
     for vista in app.radio(key="explorar_vista").options:
         app.radio(key="explorar_vista").set_value(vista).run()
         assert not app.exception, vista
-    app.radio(key="explorar_vista").set_value("Planes").run()
+    app.radio(key="explorar_vista").set_value("Frente de Pareto").run()
 
-    # Elegir otro plan con las tarjetas o con el campo vuelve a dibujar sin cambiar de vista.
-    app.button(key=f"elegir-{MENOR_COSTO}").click().run()
-    assert not app.exception
-    assert app.session_state["plan"] == app.session_state["resultado"].elegidos[MENOR_COSTO]
+    # El campo elige cualquier plan del frente sin cambiar de vista.
     app.number_input(key="plan").set_value(0).run()
     assert not app.exception
-    assert app.session_state["plan"] == 0
-    assert app.session_state["paso"] == "explorar"
-    assert app.radio(key="explorar_vista").value == "Planes"
+    assert app.session_state["plan_elegido"] == 0
+    assert app.radio(key="explorar_vista").value == "Frente de Pareto"
+
+    # «Ver en Planes» abre ese plan con su ficha, y al volver sigue elegido.
+    app = app.button(key="ver-en-planes").click().run()
+    assert not app.exception
+    assert app.session_state["paso"] == "resultado"
+    assert app.session_state["plan_elegido"] == 0
+    app = ir(app, "explorar")
+    assert app.number_input(key="plan").value == 0
 
     # La vista Suave se aplica a todos los mapas de la página, incluida la animación.
+    app = ir(app, "resultado")
     app.radio(key="estilo_mapa").set_value("Suave").run()
     assert not app.exception
     assert app.session_state["estilo_mapa"] == "Suave"
@@ -166,7 +180,7 @@ def _espiar_cuadros(monkeypatch, clave_posicion: str) -> list[int]:
 
 
 def test_reproducir_muestra_cada_cuadro_una_vez_y_en_orden(con_resultado, monkeypatch):
-    app = con_resultado.button(key="explorar-recomendado").click().run()
+    app = con_resultado
     clave_barra = next(s.key for s in app.slider if s.key.startswith("paso-"))
     ultimo = app.slider(key=clave_barra).max
     vistos = _espiar_cuadros(monkeypatch, clave_barra.replace("paso-", "posicion-"))
@@ -182,7 +196,7 @@ def test_reproducir_muestra_cada_cuadro_una_vez_y_en_orden(con_resultado, monkey
 
 
 def test_cada_velocidad_avanza_mas_pasos_por_cuadro(con_resultado, monkeypatch):
-    app = con_resultado.button(key="explorar-recomendado").click().run()
+    app = con_resultado
     clave_barra = next(s.key for s in app.slider if s.key.startswith("paso-"))
     vistos = _espiar_cuadros(monkeypatch, clave_barra.replace("paso-", "posicion-"))
     saltos = {}
@@ -203,7 +217,7 @@ def test_cada_velocidad_avanza_mas_pasos_por_cuadro(con_resultado, monkeypatch):
 
 
 def test_pausar_deja_la_barra_en_el_ultimo_paso_mostrado(con_resultado):
-    app = con_resultado.button(key="explorar-recomendado").click().run()
+    app = con_resultado
     clave_barra = next(s.key for s in app.slider if s.key.startswith("paso-"))
     # Reproducir con otra velocidad conserva el modo; pausar devuelve la barra donde estaba.
     app.session_state[clave_barra.replace("paso-", "posicion-")] = 7
@@ -223,7 +237,7 @@ def test_cambios_sin_ejecutar_se_avisan_y_se_pueden_borrar(con_resultado):
     app = ir(app, "resultado")
     avisos = avisos_de_cambios(app)
     assert avisos and "otro mapa" in avisos[0]
-    app = app.button(key="ver-" + MENOR_AREA).click().run()
+    app = ir(app, "explorar")
     assert avisos_de_cambios(app)
 
     # Una configuración distinta se explica con lo que cambió.

@@ -24,7 +24,7 @@ PREAJUSTES = {
 FUENTES_MAPA = {"Sintético": "sintetico", "INEGI (Chiapas)": "inegi"}
 OTRA_ZONA = "Otra (coordenadas)"
 ESTILOS_MAPA = ("Cuadrícula", "Suave")
-VISTAS_EXPLORAR = ("Planes", "Evolución", "Datos")
+VISTAS_EXPLORAR = ("Frente de Pareto", "Evolución", "Validación", "Datos")
 
 # Claves de los controles que guardan lo que la persona eligió, y prefijos de las que llevan un
 # sufijo (el tamaño de la corrida o la zona).
