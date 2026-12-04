@@ -55,6 +55,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Botón "Reproducir" en el simulador de incendios de la app, con tres velocidades.
 - Documento de justificación del stack tecnológico, con tres alternativas comparadas.
 
+### Corregido
+
+- Las consultas a INEGI verifican HTTPS con los certificados de `certifi`: con el Python de
+  python.org en macOS fallaban con `CERTIFICATE_VERIFY_FAILED`. Un certificado inválido ya no
+  se reintenta y el mensaje lo explica.
+
 ## [0.2.1] - 2026-11-17
 
 ### Corregido

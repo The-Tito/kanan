@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import io
 import json
+import ssl
 import time
 import unicodedata
 import urllib.error
@@ -107,18 +108,41 @@ T = TypeVar("T")
 # --- Consulta y caché ---------------------------------------------------------------------
 
 
+@lru_cache(maxsize=1)
+def _contexto_tls() -> ssl.SSLContext:
+    """Verifica HTTPS con los certificados raíz de ``certifi``.
+
+    El Python de python.org en macOS no trae certificados raíz (hasta que se corre su
+    «Install Certificates.command») y entonces toda conexión HTTPS falla. ``certifi`` los trae
+    consigo; si no está instalado se usa la configuración de Python.
+    """
+    try:
+        import certifi
+    except ImportError:
+        return ssl.create_default_context()
+    return ssl.create_default_context(cafile=certifi.where())
+
+
 def _pedir(url: str) -> bytes:
     """GET con reintentos. Es el único punto que usa la red (las pruebas lo sustituyen)."""
     ultimo: Exception | None = None
     for intento in range(INTENTOS):
         try:
             peticion = urllib.request.Request(url, headers={"User-Agent": "kanan-prototipo"})
-            with urllib.request.urlopen(peticion, timeout=60) as respuesta:
+            with urllib.request.urlopen(peticion, timeout=60, context=_contexto_tls()) as respuesta:
                 return respuesta.read()
         except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
             ultimo = error
+            if isinstance(getattr(error, "reason", None), ssl.SSLCertVerificationError):
+                break  # reintentar no arregla un certificado que no se puede verificar
             time.sleep(1.5 * (intento + 1))
     servicio = url.split("?")[0]
+    if isinstance(getattr(ultimo, "reason", None), ssl.SSLCertVerificationError):
+        raise ErrorDeMapa(
+            f"no se pudo verificar el certificado de INEGI ({servicio}): {ultimo}. Puede ser un "
+            "proxy o antivirus que intercepta HTTPS; las zonas ya consultadas se pueden volver a "
+            "abrir sin internet."
+        ) from ultimo
     raise ErrorDeMapa(
         f"no se pudo consultar INEGI ({servicio}): {ultimo}. Revisa tu conexión; las zonas ya "
         "consultadas se pueden volver a abrir sin internet."
