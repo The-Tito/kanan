@@ -410,3 +410,31 @@ def test_en_linea_una_zona_real_de_chiapas(tmp_path):
     assert mapa.forma == (80, 80)
     assert 600 < mapa.elevacion.mean() < 1800
     assert (mapa.vegetacion == cat.PINO_ENCINO).any()
+
+
+def test_https_usa_los_certificados_de_certifi():
+    import ssl
+
+    import certifi
+
+    contexto = mapa_inegi._contexto_tls()
+    assert contexto.verify_mode == ssl.CERT_REQUIRED
+    raices = ssl.create_default_context(cafile=certifi.where()).get_ca_certs()
+    assert len(contexto.get_ca_certs()) == len(raices) > 0
+
+
+def test_un_certificado_invalido_no_se_reintenta_y_se_explica(monkeypatch):
+    import ssl
+    import urllib.error
+    import urllib.request
+
+    llamadas = []
+
+    def falla(*args, **kwargs):
+        llamadas.append(kwargs.get("context"))
+        raise urllib.error.URLError(ssl.SSLCertVerificationError("self-signed certificate"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", falla)
+    with pytest.raises(mapa_inegi.ErrorDeMapa, match="certificado"):
+        mapa_inegi._pedir("https://gaia.inegi.org.mx/geoserver/wcs?x=1")
+    assert len(llamadas) == 1 and llamadas[0] is not None
