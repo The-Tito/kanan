@@ -1,0 +1,193 @@
+\subsection{Escenario 2: La Sepultura real (zona núcleo Tres Picos, INEGI)}
+\subsubsection{Escenario}
+El segundo escenario usa datos reales de un rectángulo de $8\times 8$ km dentro de La Sepultura, centrado en ($-93.71$, $16.29$) para que la mayor parte posible caiga en la zona núcleo Tres Picos (Figura~\ref{FIG_e2_mapa}). El relieve sale del Continuo de Elevaciones Mexicano (de 625 a \num{1924} m, pendiente mediana de $20.1^\circ$, mucho más abrupto que el mapa sintético) y la vegetación de la carta de INEGI: \num{3391} celdas de bosque mesófilo, \num{1558} de pino-encino, \num{1251} de pastizal, 102 de selva baja, 85 de agua y 13 de poblado (dos poblados), sin agricultura. La zona núcleo de CONANP cubre \num{2310} celdas (36\,\%), hay 61 celdas de camino y ninguna de infraestructura. Sin brechas, un incendio de prueba quema en promedio \num{1169.9} ha. Es un escenario caro: el bosque mesófilo es el de mayor costo de desmonte (55 pesos/m) y la pendiente lo encarece aún más (Ecuación~\ref{EQ_Costo}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{e2/mapa.png}
+\caption{Escenario 2: zona de La Sepultura con datos de INEGI y CONANP.}
+\label{FIG_e2_mapa}
+\end{figure}
+
+\subsubsection{Configuración del algoritmo}
+La configuración es la misma del Escenario 1 salvo la fuente del mapa (Tabla~\ref{TBL_e2_config}).
+\input{resultados/e2_config}
+
+\subsubsection{Salidas}
+\paragraph{Evolución de las variables de optimización y de la aptitud.} El mejor valor del área quemada baja de \num{1035.9} ha en la población inicial a 884.7 ha, y el del valor afectado de \num{1548.1} a \num{1296.7} ha ponderadas (Figura~\ref{FIG_e2_evolucion}). Tampoco hubo planes infactibles. El hipervolumen pasa de 0.000 a 0.264 (Figura~\ref{FIG_e2_hv}): en este escenario todos los planes iniciales gastaban casi todo el presupuesto (el menor costo inicial fue de \num{347462} pesos, contra un máximo de \num{350000}), así que el volumen que dominaban en la caja de referencia era prácticamente nulo; el algoritmo tuvo que descubrir los planes baratos. El frente final tiene 98 planes no dominados.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{e2/evolucion.png}
+\caption{Escenario 2: mejor valor y promedio de cada objetivo por generación.}
+\label{FIG_e2_evolucion}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{e2/antes_poda.png}
+\caption{Escenario 2: mejor, peor y promedio de cada objetivo entre padres e hijos antes de la poda.}
+\label{FIG_e2_antes_poda}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.48\textwidth}
+\includegraphics[width=\textwidth]{e2/hipervolumen.png}
+\caption{Hipervolumen por generación.}
+\label{FIG_e2_hv}
+\end{subfigure}\hfill
+\begin{subfigure}{0.50\textwidth}
+\includegraphics[width=\textwidth]{e2/pareto.png}
+\caption{Frente de Pareto final.}
+\label{FIG_e2_pareto}
+\end{subfigure}
+\caption{Escenario 2: avance del frente y frente final.}
+\end{figure}
+
+\paragraph{Mejor individuo.} Con el mismo presupuesto, el mejor plan (Figura~\ref{FIG_e2_plan}, Tabla~\ref{TBL_e2_genes}) solo alcanza para brechas cortas, de 336 a 956 m, y gasta \num{345576} pesos. El algoritmo las concentra donde el fuego suele empezar y avanzar: alrededor del poblado y los caminos del centro-este (brechas 1, 3, 4 y 7), junto al poblado del sur (2 y 5) y en el borde de la zona núcleo (6 y 8). La probabilidad media de quema y el incendio de prueba sin y con el plan están en las Figuras~\ref{FIG_e2_prob} y~\ref{FIG_e2_incendio}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{e2/plan_menor_area_mapa.png}
+\caption{Escenario 2: mejor individuo (plan de menor área quemada).}
+\label{FIG_e2_plan}
+\end{figure}
+
+\input{resultados/e2_genes}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{e2/plan_menor_area_probabilidad.png}
+\caption{Escenario 2: probabilidad de quema sin y con el mejor plan.}
+\label{FIG_e2_prob}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{e2/incendio_cuadros.png}
+\caption{Escenario 2: el mismo incendio de prueba sin brechas (arriba) y con el mejor plan (abajo).}
+\label{FIG_e2_incendio}
+\end{figure}
+
+En los 500 escenarios de prueba (Tabla~\ref{TBL_e2_comparacion}, Figura~\ref{FIG_e2_comparacion}), el plan de menor área de Kanan reduce el área quemada media en 20.2\,\% (de \num{1169.9} a 933.3 ha), contra 4.4\,\% de las brechas al azar, 16.5\,\% de las brechas alrededor de los poblados y 17.0\,\% de la búsqueda aleatoria. También tiene el menor valor afectado (\num{1420.9} ha ponderadas, contra \num{1568.8} del siguiente) y el menor percentil 90. La ventaja sobre los métodos más fuertes es menor que en el mapa sintético: en un terreno donde un kilómetro de brecha cuesta mucho, el presupuesto limita lo que cualquier método puede hacer. En entrenamiento el plan obtuvo 884.7 ha y en prueba 933.3 ha (Tabla~\ref{TBL_e2_planes}).
+
+\input{resultados/e2_comparacion}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{e2/comparacion.png}
+\caption{Escenario 2: área quemada media por método en los escenarios de prueba.}
+\label{FIG_e2_comparacion}
+\end{figure}
+
+\input{resultados/e2_planes}
+
+\clearpage
+\subsection{Escenario 3: Frailesca (Villaflores, INEGI)}
+\subsubsection{Escenario}
+El tercer escenario es un paisaje muy distinto: un rectángulo de $8\times 8$ km centrado en ($-93.27$, $16.23$), que incluye la ciudad de Villaflores y su zona agrícola (Figura~\ref{FIG_e3_mapa}). Es casi plano (de 516 a 874 m, pendiente mediana de $1.4^\circ$) y está dominado por la agricultura (\num{4064} celdas) y los poblados (\num{1366} celdas, 31 poblados), con 554 celdas de selva baja, 145 de pastizal, 266 de agua y \num{1076} de camino. No hay zona núcleo; el valor expuesto son los poblados, 4 celdas de infraestructura y \num{4061} de cultivo. Como la agricultura propaga poco el fuego ($p_{veg} = -0.3$) y los poblados no se pueden desmontar, los incendios son pequeños: sin brechas, la media es de 45.7 ha y la mediana de solo 9 ha, con mucha dispersión (desviación estándar de 88.3 ha).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{e3/mapa.png}
+\caption{Escenario 3: zona de la Frailesca (Villaflores) con datos de INEGI.}
+\label{FIG_e3_mapa}
+\end{figure}
+
+\subsubsection{Configuración del algoritmo}
+\input{resultados/e3_config}
+
+\subsubsection{Salidas}
+\paragraph{Evolución de las variables de optimización y de la aptitud.} El mejor valor del área quemada en entrenamiento baja de 35.0 a 26.2 ha y el del valor afectado de 85.7 a 53.7 ha ponderadas (Figuras~\ref{FIG_e3_evolucion} y~\ref{FIG_e3_antes_poda}); no hubo planes infactibles. El hipervolumen llega a 0.828 (Figura~\ref{FIG_e3_hv}), mucho más alto que en los otros escenarios, pero eso no significa un mejor resultado: cada corrida normaliza el hipervolumen con su propia caja (el mínimo de la corrida y el peor valor de su población inicial), así que solo sirve para comparar generaciones de una misma corrida, no escenarios entre sí. El frente final tiene 97 planes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{e3/evolucion.png}
+\caption{Escenario 3: mejor valor y promedio de cada objetivo por generación.}
+\label{FIG_e3_evolucion}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{e3/antes_poda.png}
+\caption{Escenario 3: mejor, peor y promedio de cada objetivo entre padres e hijos antes de la poda.}
+\label{FIG_e3_antes_poda}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.48\textwidth}
+\includegraphics[width=\textwidth]{e3/hipervolumen.png}
+\caption{Hipervolumen por generación.}
+\label{FIG_e3_hv}
+\end{subfigure}\hfill
+\begin{subfigure}{0.50\textwidth}
+\includegraphics[width=\textwidth]{e3/pareto.png}
+\caption{Frente de Pareto final.}
+\label{FIG_e3_pareto}
+\end{subfigure}
+\caption{Escenario 3: avance del frente y frente final.}
+\end{figure}
+
+\paragraph{Mejor individuo.} El plan de menor área (Figura~\ref{FIG_e3_plan}, Tabla~\ref{TBL_e3_genes}) usa brechas largas pero cuesta solo \num{74014} pesos, porque desmontar agricultura es barato (10 pesos/m) y los tramos que cruzan poblados no se construyen. En la Figura~\ref{FIG_e3_incendio} se ve uno de los pocos incendios grandes de este escenario, sin y con el plan.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{e3/plan_menor_area_mapa.png}
+\caption{Escenario 3: mejor individuo (plan de menor área quemada).}
+\label{FIG_e3_plan}
+\end{figure}
+
+\input{resultados/e3_genes}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{e3/plan_menor_area_probabilidad.png}
+\caption{Escenario 3: probabilidad de quema sin y con el mejor plan.}
+\label{FIG_e3_prob}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{e3/incendio_cuadros.png}
+\caption{Escenario 3: el mismo incendio de prueba sin brechas (arriba) y con el mejor plan (abajo).}
+\label{FIG_e3_incendio}
+\end{figure}
+
+\textbf{En este escenario Kanan no superó a los métodos de referencia} (Tabla~\ref{TBL_e3_comparacion}, Figura~\ref{FIG_e3_comparacion}). Su plan de menor área redujo el área media en 14.3\,\% (de 45.7 a 39.1 ha), prácticamente lo mismo que las brechas al azar (14.6\,\%) y menos que la búsqueda aleatoria (20.3\,\%, 36.4 ha). Kanan sí obtuvo la menor mediana (7.0 ha) y el menor valor afectado (115.5 ha ponderadas), con un costo menor que el de los demás métodos con brechas. Dos hechos medidos explican el resultado:
+\begin{itemize}
+  \item \textbf{Sobreajuste.} En entrenamiento el plan quemaba 26.2 ha y en prueba 39.1 ha (Tabla~\ref{TBL_e3_planes}), una diferencia relativa mucho mayor que en los otros escenarios (765.6 contra 855.3 y 884.7 contra 933.3). Cuando la mayoría de los incendios son pequeños, la media depende de los pocos incendios grandes, y 300 escenarios de entrenamiento contienen pocos; el algoritmo aprende a frenar esos incendios concretos y no los de prueba.
+  \item \textbf{Diferencias dentro del ruido.} Las diferencias entre métodos (unas cuantas hectáreas sobre una media de 40) son pequeñas frente a la dispersión entre escenarios (desviaciones de 75 a 88 ha), así que con estos datos no se puede afirmar que un método sea mejor que otro en esta zona.
+\end{itemize}
+Este resultado se reporta tal como salió: muestra que el beneficio del algoritmo depende del paisaje, y que en zonas donde el fuego se propaga poco conviene aumentar el número de escenarios de entrenamiento antes de confiar en el plan.
+
+\input{resultados/e3_comparacion}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{e3/comparacion.png}
+\caption{Escenario 3: área quemada media por método en los escenarios de prueba.}
+\label{FIG_e3_comparacion}
+\end{figure}
+
+\input{resultados/e3_planes}
+
+\subsection{Resumen de los tres escenarios}
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabularx}{\textwidth}{|l|r|r|r|l|>{\raggedright\arraybackslash}X|}
+\hline
+\textbf{Escenario} & \textbf{Sin brechas} & \textbf{Kanan} & \textbf{Reducción} & \textbf{Mejor} & \textbf{¿Kanan supera a} \\
+ & (ha) & (ha) & & \textbf{referencia} & \textbf{todas las referencias?} \\
+\hline
+1. Sintético & \num{1317.7} & 855.3 & 35.1\,\% & 19.7\,\% (búsqueda) & Sí, con amplio margen \\
+\hline
+2. Tres Picos (INEGI) & \num{1169.9} & 933.3 & 20.2\,\% & 17.0\,\% (búsqueda) & Sí, con margen menor \\
+\hline
+3. Frailesca (INEGI) & 45.7 & 39.1 & 14.3\,\% & 20.3\,\% (búsqueda) & No; diferencias dentro de la dispersión \\
+\hline
+\end{tabularx}
+\caption{Área quemada media en 500 escenarios de prueba: plan de menor área de Kanan contra el mejor método de referencia, con el mismo presupuesto.}
+\label{TBL_Resumen}
+\end{table}

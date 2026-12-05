@@ -1,0 +1,72 @@
+\chapter{Anexos}
+\section{Configuración por omisión}
+\label{ANX_Config}
+Todas las entradas del sistema se fijan en un archivo YAML; las claves que faltan conservan su valor por omisión. El Listado~\ref{CODE::DefaultYaml} es \texttt{configs/default.yaml}, que coincide con el preajuste ``Completa'' de la aplicación usado en los tres escenarios del apartado de resultados. El repositorio incluye además \texttt{configs/rapido.yaml} (corrida corta de prueba) y \texttt{configs/inegi.yaml} (zona real de INEGI de $8\times 8$ km).
+\lstinputlisting[language={}, caption={[Configuración por omisión]Configuración por omisión (\texttt{configs/default.yaml}).}, label={CODE::DefaultYaml}]{codigo/default.yaml}
+
+\section{Uso del sistema}
+Kanan requiere Python 3.11 o posterior. Se instala como paquete y ofrece dos formas de uso:
+\begin{flushleft}
+\begin{itemize}
+  \item \textbf{Aplicación interactiva} (\texttt{kanan app}): abre en el navegador un flujo de cuatro pasos (Zona, Configurar, Resultado y Explorar), más un historial para comparar corridas. Es la forma principal de uso y la que se muestra en las Figuras~\ref{FIG_AppZona} a~\ref{FIG_AppEvolucion}.
+  \item \textbf{Línea de comandos}: \texttt{kanan ejecutar -{}-salida <carpeta>} hace la corrida completa y guarda \texttt{comparacion.csv}, \texttt{planes\_brechas.csv}, \texttt{frente\_pareto.csv}, \texttt{resumen.json}, \texttt{historial.npz} y \texttt{config\_usada.yaml}; con \texttt{-{}-reporte} genera además todas las figuras, las animaciones y un reporte HTML. \texttt{kanan mapa} solo dibuja el área de estudio.
+\end{itemize}
+\end{flushleft}
+\begin{lstlisting}[language=bash, caption={[Instalación y uso]Instalación y uso (Windows; en Linux o macOS la ruta es \texttt{.venv/bin/}).}, label={CODE::Uso}, numbers=none]
+python -m venv .venv
+.venv\Scripts\pip install -e ".[dev]"
+.venv\Scripts\kanan app
+.venv\Scripts\kanan ejecutar --salida resultados/completa --reporte
+.venv\Scripts\kanan ejecutar --config configs/rapido.yaml --salida resultados/rapido
+\end{lstlisting}
+
+La estructura del código sigue capas independientes: \texttt{config.py} (entradas), \texttt{dominio/} (base de conocimiento: catálogos, mapas y plan de brechas), \texttt{simulacion/} (autómata y escenarios), \texttt{optimizacion/} (aptitud, NSGA-II, hipervolumen y selección de planes), \texttt{validacion/} (métodos de referencia y comparación), \texttt{salidas/} (figuras, tablas y reporte), \texttt{aplicacion/} (caso de uso que orquesta una corrida) e \texttt{interfaz/} (aplicación en Streamlit). El módulo de NSGA-II no sabe nada de incendios: recibe una función de evaluación, los límites de los genes y una función de reparación.
+
+\section{Pruebas automatizadas}
+El repositorio tiene 142 pruebas automatizadas con \texttt{pytest} en 18 archivos. Al cerrar este reporte se ejecutaron todas: 141 pasaron y 1 se omitió (la que descarga una zona real de INEGI por internet; solo corre si se define la variable de entorno \texttt{KANAN\_PRUEBAS\_RED}). El analizador de estilo \texttt{ruff} no reportó problemas. Entre ellas están las \emph{pruebas de cordura} del simulador (con viento el fuego se alarga en esa dirección; en pendiente sube más rápido; una brecha continua lo detiene), la convergencia de NSGA-II al frente conocido del problema de prueba ZDT1~\cite{Zitzler2000}, la reproducibilidad de una corrida con la misma semilla y las pruebas del registro antes de la poda que se agregaron para este reporte.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{|l|r|X|}
+\hline
+\textbf{Archivo} & \textbf{Funciones} & \textbf{Qué prueba} \\
+\hline
+\texttt{test\_automata.py} & 8 & Pruebas de cordura del simulador del fuego \\
+\texttt{test\_plan.py} & 7 & Trazado, costo, impacto y reparación por presupuesto \\
+\texttt{test\_aptitud.py} & 4 & Los cuatro objetivos y la violación \\
+\texttt{test\_nsga2.py} & 11 & Dominancia, apiñamiento, cruza, ZDT1, registro antes de la poda \\
+\texttt{test\_validacion.py} & 5 & Métodos de referencia y comparación \\
+\texttt{test\_corrida.py} & 3 & Corrida completa, salidas y reproducibilidad \\
+\texttt{test\_mapa\_sintetico.py} & 5 & Generador del mapa sintético \\
+\texttt{test\_mapa\_inegi.py} & 20 & Mapa de INEGI (sin red, con respuestas guardadas) \\
+\texttt{test\_fuentes.py} & 6 & Despacho entre fuentes de mapa \\
+\texttt{test\_concurrencia.py} & 1 & Simulación en paralelo desde varios hilos \\
+\texttt{test\_salidas.py} & 3 & Figuras, tablas y reporte HTML \\
+\texttt{test\_app.py}, \texttt{test\_estado.py} & 10, 7 & Flujo de la aplicación y su configuración \\
+Otros (5 archivos) & 32 & Tema, selector de zona, mapas suaves, configuración, video \\
+\hline
+\end{tabularx}
+\caption{Pruebas automatizadas por archivo (número de funciones \texttt{test\_}; algunas se ejecutan con varios parámetros, por eso suman 142 casos).}
+\label{TBL_Pruebas}
+\end{table}
+
+\section{Cambio al código hecho para este reporte}
+\begin{flushleft}
+La plantilla pide graficar el mejor, el peor y el promedio \emph{antes de la poda}. El historial de Kanan solo guardaba la población después de la poda, así que se agregó el registro de padres e hijos ($2N$ planes) en cada generación, antes de seleccionar a los sobrevivientes:
+\begin{itemize}
+  \item \texttt{optimizacion/nsga2.py}: el \texttt{Historial} gana los campos \texttt{objetivos\_antes\_poda} y \texttt{violacion\_antes\_poda} y el método \texttt{antes\_de\_poda()}, que devuelve el mejor, el peor y el promedio de cada objetivo entre los planes factibles.
+  \item \texttt{salidas/graficas.py}: nueva figura \texttt{figura\_antes\_de\_poda}; \texttt{aplicacion/corrida.py} la guarda como \texttt{antes\_poda.png} y agrega los dos arreglos a \texttt{historial.npz}; el reporte HTML y la vista ``Evolución'' de la aplicación la muestran.
+  \item Pruebas nuevas en \texttt{tests/test\_nsga2.py}: forma de los arreglos, que los padres registrados sean la población anterior, que mejor $\le$ promedio $\le$ peor, y que el mejor valor antes de la poda coincida con el de después (la poda es elitista).
+\end{itemize}
+\end{flushleft}
+El cambio no modifica el algoritmo: solo guarda una copia de los objetivos que ya se calculaban en cada generación, sin consumir números aleatorios, así que la selección, la cruza y la mutación siguen igual. Todas las pruebas que ya existían, incluida la de reproducibilidad, siguen pasando.
+
+\section{Limitaciones declaradas por el sistema}
+Kanan muestra estas notas junto a cada resultado; se reproducen porque acotan cómo deben leerse las cifras de este reporte:
+\begin{itemize}
+  \item Los parámetros del fuego ($p_h$, $c_1$, $c_2$, $a$) son los publicados por Alexandridis et al.~\cite{Alexandridis2008}; los de cada tipo de vegetación, los costos y los valores ecológicos son supuestos.
+  \item Cada paso del autómata no equivale a un tiempo real calibrado; la duración máxima representa el tiempo hasta que el incendio se combate.
+  \item Una celda mide 100 m y una brecha real unos 10 m: la brecha se modela como la celda completa sin combustible.
+  \item El costo se mide en pesos con tarifas supuestas por metro; sirve para comparar planes, no como presupuesto de obra.
+  \item El mapa sintético imita relieve, vegetación, poblados y caminos del área, pero no es La Sepultura real. El mapa de INEGI asigna las clases de vegetación de INEGI a los siete tipos del catálogo, así que el combustible es una aproximación; las corrientes de agua son las perennes de la escala 1:250\,000, y la zona núcleo solo existe en las cinco reservas de Chiapas con zonificación publicada.
+\end{itemize}

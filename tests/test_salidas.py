@@ -35,15 +35,17 @@ def test_figuras_de_mapa_y_animacion(mapa, tmp_path):
 def test_graficas(tmp_path):
     rng = np.random.default_rng(0)
     historial = Historial(
-        rng.random((6, 12, 4)), np.zeros((6, 12)), rng.integers(0, 2, size=(6, 12))
-    )
+        rng.random((6, 12, 4)), np.zeros((6, 12)), rng.integers(0, 2, size=(6, 12)),
+        rng.random((5, 24, 4)), np.zeros((5, 24)),
+    )  # fmt: skip
     resultados = [metodo("Sin brechas", 900), metodo("Kanan", 500, kanan=True)]
     graficas.figura_evolucion(historial, tmp_path / "evolucion.png")
+    graficas.figura_antes_de_poda(historial, tmp_path / "antes_poda.png")
     graficas.figura_hipervolumen(np.linspace(0.1, 0.5, 6), tmp_path / "hv.png")
     graficas.figura_pareto(rng.random((15, 4)), {"A": (0, "#2a78d6")}, tmp_path / "pareto.png")
     graficas.figura_comparacion(resultados, tmp_path / "comparacion.png")
     graficas.figura_cajas(resultados, tmp_path / "cajas.png")
-    assert len(list(tmp_path.glob("*.png"))) == 5
+    assert len(list(tmp_path.glob("*.png"))) == 6
 
 
 def test_tablas_y_reporte(tmp_path):
@@ -61,8 +63,9 @@ def test_tablas_y_reporte(tmp_path):
 
     plan = PlanReporte("P", "#2a78d6", "d", (1, 2, 3, 4), (5, 6, 7, 8), genes, "a.png", "b.png",
                        "c.gif")  # fmt: skip
-    figuras = {k: f"{k}.png" for k in ("mapa", "riesgo", "evolucion", "hipervolumen", "pareto",
-                                       "comparacion", "cajas")}  # fmt: skip
+    claves = ("mapa", "riesgo", "evolucion", "antes_poda", "hipervolumen", "pareto",
+              "comparacion", "cajas")  # fmt: skip
+    figuras = {k: f"{k}.png" for k in claves}
     datos = DatosReporte([("35%", "menos")], "Conclusión.", [("K", "8")], figuras, [plan], filas,
                          {"Kanan <b>"}, ["nota"])  # fmt: skip
     generar_reporte(datos, tmp_path / "reporte.html")

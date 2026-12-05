@@ -1004,6 +1004,8 @@ def vista_evolucion(resultado: ResultadoCorrida) -> None:
         "Valores sobre los incendios de entrenamiento: los que el algoritmo sí vio.",
     ))  # fmt: skip
     mostrar(graficas.figura_evolucion(resultado.ag.historial))
+    if resultado.ag.historial.objetivos_antes_poda is not None:
+        mostrar(graficas.figura_antes_de_poda(resultado.ag.historial))
     izquierda, derecha = st.columns(2)
     with izquierda:
         mostrar(graficas.figura_hipervolumen(resultado.hipervolumen))

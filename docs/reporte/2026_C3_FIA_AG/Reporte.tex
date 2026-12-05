@@ -1,0 +1,111 @@
+\documentclass[letterpaper,12pt,oneside]{report}
+\usepackage[top=1in, left=1.25in, right=1.25in, bottom=1in]{geometry}
+\usepackage{UPChiapas_Estadia_Template}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[utf8]{inputenc}
+\usepackage[english,spanish,es-nodecimaldot,es-tabla]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,decorations.pathreplacing,backgrounds,matrix,babel}
+\usepackage{setspace}
+\usepackage{listings}
+\usepackage{siunitx}
+\sisetup{group-separator={\,}, group-minimum-digits=4, output-decimal-marker={.},
+         mode=match, reset-text-family=false, reset-text-series=false, reset-text-shape=false}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue!50!black}
+
+\author{Luis Antonio Selvas de León \\[0.2cm] Luis Ángel Pérez Aguilera}
+\ingenieria{Ingeniería en Software}
+\title{\textbf{Kanan}: ubicación de brechas cortafuego en zonas forestales de Chiapas con un algoritmo genético multiobjetivo (NSGA-II)}
+\AsesorLaboral{}
+\AsesorAcademico{Dr. Carlos Alberto Díaz Hernández}
+\ciudadyfecha{Suchiapa, Chiapas, septiembre - diciembre de 2026.}
+\logouni{logo}
+\logofac{}
+
+\graphicspath{{./imagenes/}}
+
+% Colores de los diagramas: los mismos de las figuras de la aplicación.
+\definecolor{kverde}{HTML}{2F6B4F}
+\definecolor{kverdeclaro}{HTML}{DCEBDD}
+\definecolor{knaranja}{HTML}{D9622B}
+\definecolor{knaranjaclaro}{HTML}{F8E0D2}
+\definecolor{kazul}{HTML}{2A78D6}
+\definecolor{kazulclaro}{HTML}{DCE9F8}
+\definecolor{kgris}{HTML}{8B948A}
+\definecolor{kgrisclaro}{HTML}{EFEFEA}
+
+\tikzset{
+  caja/.style={draw=kverde, fill=kverdeclaro, rounded corners=2pt, align=center,
+               font=\small, inner sep=5pt, minimum height=8mm},
+  cajan/.style={caja, draw=knaranja, fill=knaranjaclaro},
+  cajaa/.style={caja, draw=kazul, fill=kazulclaro},
+  cajag/.style={caja, draw=kgris, fill=kgrisclaro},
+  flecha/.style={-{Stealth[length=2.5mm]}, thick, draw=black!70},
+  gen/.style={draw=black!60, minimum width=7mm, minimum height=7mm, font=\scriptsize,
+              inner sep=0pt},
+}
+
+\begin{document}
+\maketitle
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    upquote=true,
+    % El código de Kanan tiene comentarios en español: listings no acepta UTF-8 por sí solo.
+    literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+             {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+             {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {ü}{{\"u}}1 {¿}{{?`}}1 {¡}{{!`}}1
+             {·}{{$\cdot$}}1 {θ}{{$\theta$}}1 {→}{{$\rightarrow$}}2 {×}{{$\times$}}1
+}
+\lstset{style=mystyle}
+\renewcommand{\lstlistingname}{Listado}
+\renewcommand{\lstlistlistingname}{Índice de bloques de código}
+
+\input{0A_Resumen}
+\input{0B_Abstract}
+
+\tableofcontents
+\listoffigures
+\lstlistoflistings
+\listoftables
+
+
+\input{1_Introduccion}\clearpage
+\input{2_Conclusiones}\clearpage
+\input{3_Anexos}\clearpage
+
+\bibliographystyle{plain}
+\bibliography{referencias}
+\end{document}

@@ -34,6 +34,27 @@ def figura_evolucion(historial: Historial, ruta: Path | None = None):
     return estilo.guardar(figura, ruta)
 
 
+def figura_antes_de_poda(historial: Historial, ruta: Path | None = None):
+    """Mejor, peor y promedio de cada objetivo entre padres e hijos antes de la poda."""
+    estilo.aplicar()
+    mejor, peor, promedio = historial.antes_de_poda()
+    generaciones = np.arange(1, len(mejor) + 1)
+    figura, ejes = plt.subplots(2, 2, figsize=(10, 6.2), sharex=True)
+    for m, (ax, objetivo) in enumerate(zip(ejes.ravel(), OBJETIVOS, strict=True)):
+        ax.plot(generaciones, peor[:, m], color=estilo.TINTA_TENUE, label="Peor")
+        ax.plot(generaciones, promedio[:, m], color=estilo.REFERENCIA, label="Promedio")
+        ax.plot(generaciones, mejor[:, m], color=estilo.SERIE_1, label="Mejor")
+        ax.set_title(ETIQUETAS[objetivo])
+        ax.set_ylim(bottom=0)
+    for ax in ejes[1]:
+        ax.set_xlabel("Generación")
+    ejes[0, 0].legend(loc="lower left")
+    figura.suptitle("Padres e hijos antes de la poda (escenarios de entrenamiento)", x=0.07,
+                    ha="left", fontsize=12, fontweight="bold", color=estilo.TINTA)  # fmt: skip
+    figura.tight_layout()
+    return estilo.guardar(figura, ruta)
+
+
 def figura_hipervolumen(valores: np.ndarray, ruta: Path | None = None):
     estilo.aplicar()
     figura, ax = plt.subplots(figsize=(7, 3.6))

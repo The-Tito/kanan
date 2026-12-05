@@ -1,0 +1,603 @@
+\chapter{Kanan: brechas cortafuego con un algoritmo genético multiobjetivo}
+\section{Introducción}
+El proyecto \emph{``Ubicación de brechas cortafuego en zonas forestales de Chiapas con un algoritmo genético multiobjetivo (NSGA-II)''} o \emph{Kanan} fue desarrollado como requisito para evidenciar las competencias adquiridas sobre los Algoritmos Genéticos en el marco de la asignatura Fundamentos de Inteligencia Artificial de Ingeniería en Software de la Universidad Politécnica de Chiapas.
+
+\emph{Kanan} resuelve una problemática real a través del enfoque de algoritmos evolutivos: decide dónde construir brechas cortafuego en una zona forestal con un presupuesto limitado. Cada solución candidata es un plan de ocho brechas, y el algoritmo genético multiobjetivo NSGA-II~\cite{Deb2002} califica cada plan simulando cientos de incendios con un autómata celular~\cite{Alexandridis2008}. El área de estudio puede ser cualquier rectángulo de $8\times 8$ km dentro de Chiapas, armado con datos públicos de INEGI y CONANP, o un mapa sintético. El proyecto empezó con la Reserva de la Biosfera La Sepultura, el área protegida más afectada por incendios en 2025, y después se extendió a todo el estado: la aplicación trae nueve zonas de ejemplo (de la Sierra Madre y la Costa a los Altos, la Selva Lacandona, el Soconusco y el Norte) y permite elegir cualquier otra con un clic en el mapa.
+
+\emph{Kanan} significa ``cuidar, proteger, vigilar'' en tseltal, lengua maya de Chiapas~\cite{PolianKanan}. El sistema se entrega como un paquete de Python con una aplicación interactiva (Streamlit) y una interfaz de línea de comandos; todas las cifras de este reporte se obtuvieron ejecutando ese código (versión 0.2.1) en el equipo de los autores.
+
+\begin{center}
+\fbox{\parbox{0.92\textwidth}{\small\textbf{Alcance.} Kanan es un prototipo de apoyo a la decisión. El modelo de fuego es una simplificación con parámetros de la literatura, los costos de desmonte y los valores ecológicos son supuestos razonados, y los mapas son o bien sintéticos o bien una aproximación de datos públicos a escala 1:250\,000. Los resultados no son una recomendación operativa.}}
+\end{center}
+
+\section{Planteamiento del problema}
+\subsection{Contexto}
+Los incendios forestales son la principal amenaza estacional para los bosques de Chiapas. Entre el 1 de enero y el 2 de octubre de 2025 se registraron en el estado 279 incendios forestales que afectaron \num{38927} ha; de ellos, 28 ocurrieron en la Reserva de la Biosfera La Sepultura y afectaron \num{4097} ha, lo que la convirtió en el área natural protegida federal más afectada del estado en ese periodo~\cite{ProteccionCivil2025}; los demás 251 incendios y más de \num{34000} ha se repartieron en el resto del estado, así que el problema no es exclusivo de una reserva. De los 113 incendios con causa conocida, 108 fueron de origen humano (intencionales, agrícolas o pecuarios)~\cite{ProteccionCivil2025}, de modo que el fuego tiende a iniciar cerca de caminos y parcelas.
+
+Una de las medidas de prevención física más usadas es la \emph{brecha cortafuego}: una franja desmontada, sin combustible, que interrumpe el avance del fuego~\cite{CONAFORPrevencion}. Cómo se propaga un incendio depende de factores que no se controlan (dónde inicia, la velocidad y dirección del viento, la pendiente, el tipo y la densidad de la vegetación), pero sí se puede decidir \textbf{dónde, con qué orientación y de qué longitud} se abre cada brecha. Esas son las variables de decisión del problema (Figura~\ref{FIG_CONTEXTO01}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=6mm and 8mm]
+  \node[cajag, text width=34mm] (ign) {Punto de ignición\\\scriptsize(casi siempre humano, cerca de caminos y parcelas)};
+  \node[cajag, text width=34mm, below=of ign] (viento) {Viento\\\scriptsize(velocidad y dirección)};
+  \node[cajag, text width=34mm, below=of viento] (terreno) {Terreno\\\scriptsize(pendiente, vegetación y densidad)};
+  \node[cajan, text width=32mm, right=14mm of viento] (fuego) {Propagación del fuego};
+  \node[cajan, text width=34mm, right=14mm of fuego] (dano) {Área quemada y daño a poblados, infraestructura, cultivos y zona núcleo};
+  \node[caja, text width=40mm, above=10mm of fuego] (brechas) {\textbf{Brechas cortafuego}\\\scriptsize(posición, ángulo y longitud: variables de decisión)};
+  \node[cajaa, text width=40mm, below=12mm of fuego] (pres) {Presupuesto y desmonte\\\scriptsize(costo e impacto ecológico)};
+  \draw[flecha] (ign) -- (fuego);
+  \draw[flecha] (viento) -- (fuego);
+  \draw[flecha] (terreno) -- (fuego);
+  \draw[flecha] (fuego) -- (dano);
+  \draw[flecha, draw=kverde] (brechas) -- node[right, font=\scriptsize, align=left] {interrumpen} (fuego);
+  \draw[flecha, draw=kazul] (pres) -- node[right, font=\scriptsize] {limita} (fuego.south -| pres.north) ;
+  \draw[flecha, draw=kazul, dashed] (brechas.east) -| node[pos=0.25, above, font=\scriptsize] {cuestan y desmontan} ($(dano.east)+(4mm,0)$) |- (pres.east);
+\end{tikzpicture}
+\caption{Contexto del problema: factores que no se controlan (gris), el fenómeno (naranja) y la decisión que sí se toma (verde), acotada por el presupuesto y el desmonte (azul).}
+\label{FIG_CONTEXTO01}
+\end{figure}
+
+\subsection{Problemática}
+\label{PAR_Problemática}
+Ubicar las brechas sin simular el fuego deja huecos o desperdicia presupuesto. El problema es difícil por cuatro razones: no se sabe dónde iniciará el próximo incendio ni hacia dónde soplará el viento; cada brecha tiene miles de posiciones, orientaciones y longitudes posibles; la calidad de un plan solo se conoce simulando muchos incendios; y abrir brechas cuesta y desmonta vegetación valiosa, así que más brechas no siempre es mejor. La ubicación de cortafuegos se considera un problema abierto en la investigación de operaciones forestal y se ha abordado con metaheurísticas sobre simulaciones~\cite{PalaciosMeneses2023}.
+
+Las mejores configuraciones se miden con cuatro cantidades que están en conflicto (Figura~\ref{FIG_PROBLEMATICA}): el \textbf{área quemada} y el \textbf{valor afectado} (superficie quemada de poblados, infraestructura, zona núcleo y cultivos) bajan cuando se construyen más y mejores brechas, mientras que el \textbf{costo} y el \textbf{impacto ecológico} del desmonte suben. No existe un plan que sea el mejor en las cuatro a la vez; por eso el resultado no es una sola solución sino un conjunto de compromisos (frente de Pareto).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=5mm and 10mm]
+  \node[caja, text width=36mm] (mas) {Más kilómetros de brecha\\o mejor ubicadas};
+  \node[cajan, text width=40mm, above right=2mm and 16mm of mas] (area) {$\downarrow$ Área quemada (ha)};
+  \node[cajan, text width=40mm, below=3mm of area] (valor) {$\downarrow$ Valor afectado (ha ponderadas)};
+  \node[cajaa, text width=40mm, below=3mm of valor] (costo) {$\uparrow$ Costo de brechas (pesos)};
+  \node[cajaa, text width=40mm, below=3mm of costo] (imp) {$\uparrow$ Impacto ecológico (ha equivalentes)};
+  \draw[flecha] (mas.east) -- (area.west);
+  \draw[flecha] (mas.east) -- (valor.west);
+  \draw[flecha] (mas.east) -- (costo.west);
+  \draw[flecha] (mas.east) -- (imp.west);
+  \node[cajag, text width=36mm, below=14mm of mas] (mal) {Brechas mal ubicadas};
+  \draw[flecha] (mal.east) -- node[above, font=\scriptsize, sloped, pos=0.45] {gastan sin proteger} (imp.west);
+  \node[draw=kgris, dashed, rounded corners, fit=(costo)(imp), inner sep=3mm, label={[font=\scriptsize]right:{\shortstack{restricción:\\costo $\le$ presupuesto}}}] {};
+\end{tikzpicture}
+\caption{Problemática: las cuatro variables a optimizar están en conflicto; proteger más cuesta más y desmonta más, y las brechas mal ubicadas gastan presupuesto sin reducir el daño.}
+\label{FIG_PROBLEMATICA}
+\end{figure}
+\clearpage
+\section{Propuesta de Solución}
+Con base en la problemática enunciada en el apartado~\ref{PAR_Problemática}, la propuesta de solución consiste en el diseño de un sistema basado en heurísticas, más específicamente, un algoritmo genético multiobjetivo: NSGA-II~\cite{Deb2002}, implementado desde cero sobre NumPy y Numba.
+
+Se considera que al utilizar configuraciones de la \emph{posición de inicio} $(x_k, y_k)$, el \emph{ángulo} $\alpha_k$ y la \emph{longitud} $L_k$ de cada una de las $K$ brechas, es posible lograr valores adecuados del \emph{área quemada}, el \emph{valor afectado}, el \emph{costo de brechas} y el \emph{impacto ecológico} que optimizan de manera verificada el desempeño del plan de prevención. La verificación se hace con escenarios de incendio que el algoritmo nunca vio durante la optimización, comparando contra cuatro métodos de referencia con el mismo presupuesto.
+
+En la Figura~\ref{FIG_CICLO} se resume el ciclo completo del sistema.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[every node/.style={font=\small}]
+  \node[cajag, text width=26mm] (mapa) at (0,0) {Mapa y catálogos\\\scriptsize(base de conocimiento)};
+  \node[cajag, text width=26mm] (esc) at (0,-3.2) {Escenarios de incendio\\\scriptsize(300 entrenamiento, 500 prueba)};
+  \node[caja, text width=22mm] (ini) at (3.6,0) {Población inicial};
+  \node[caja, text width=22mm] (traz) at (6.8,0) {Trazado y reparación};
+  \node[cajan, text width=22mm] (sim) at (10.0,0) {Simulación del fuego};
+  \node[caja, text width=22mm] (obj) at (10.0,-3.2) {4 objetivos por plan};
+  \node[caja, text width=22mm] (nsga) at (6.8,-3.2) {Selección, cruza, mutación y poda};
+  \node[cajaa, text width=22mm] (fin) at (6.8,-6.0) {Frente de Pareto y 3 planes};
+  \node[cajaa, text width=22mm] (val) at (10.0,-6.0) {Validación en escenarios nuevos};
+  \draw[flecha] (mapa) -- (ini);
+  \draw[flecha] (ini) -- (traz);
+  \draw[flecha] (traz) -- (sim);
+  \draw[flecha] (sim) -- (obj);
+  \draw[flecha] (obj) -- (nsga);
+  \draw[flecha] (nsga) -- node[left, font=\scriptsize, align=right]{nueva\\generación} (traz);
+  \draw[flecha] (esc.east) -- ++(1.2,0) |- ($(sim.west)+(0,-0.25)$);
+  \draw[flecha] (nsga) -- node[left, font=\scriptsize]{tras $G$ generaciones} (fin);
+  \draw[flecha] (fin) -- (val);
+  \draw[flecha, dashed] (esc.south) |- node[pos=0.75, below, font=\scriptsize]{escenarios de prueba} (val.west);
+\end{tikzpicture}
+\caption{Ciclo de Kanan: cada plan se traza sobre el mapa, se repara si excede el presupuesto, se califica simulando incendios y NSGA-II genera la siguiente generación; al final, los planes elegidos se validan en escenarios nuevos.}
+\label{FIG_CICLO}
+\end{figure}
+
+\subsection{Requerimientos y restricciones}
+La Tabla~\ref{TBL_Requerimientos} reúne los requerimientos y restricciones del problema con los valores por omisión del archivo \texttt{configs/default.yaml}, que son también los del preajuste ``Completa'' de la aplicación. Todos son entradas que el usuario puede cambiar en cada ejecución, salvo las restricciones físicas (R7 y R8).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|c|X|l|}
+\hline
+\textbf{Id} & \textbf{Requerimiento o restricción} & \textbf{Valor (conjunto)} \\
+\hline
+R1 & Área de estudio: cuadrícula de celdas cuadradas & $80\times 80$ celdas de 100 m (\num{6400} ha) \\
+\hline
+R2 & Brechas por plan & $K = 8$ \\
+\hline
+R3 & Longitud de cada brecha & $L_k \in [300, 2500]$ m \\
+\hline
+R4 & Posición de inicio dentro del área & $x_k \in [0, 8000]$ m, $y_k \in [0, 8000]$ m \\
+\hline
+R5 & Orientación de cada brecha (gen circular) & $\alpha_k \in [0^\circ, 360^\circ)$ \\
+\hline
+R6 & Presupuesto: el costo del plan no puede excederlo & $\mathrm{costo}(x) \le P = \num{350000}$ pesos \\
+\hline
+R7 & No se abren brechas sobre agua ni sobre poblados & tramos omitidos y sin costo \\
+\hline
+R8 & Una brecha debe ser continua (4-conexa) para que el fuego no la cruce en diagonal & se marca la celda de esquina \\
+\hline
+R9 & Ancho de la franja desmontada & $w = 10$ m \\
+\hline
+R10 & Viento de temporada seca & $V \in [2, 10]$ m/s, azimut $\in [120^\circ, 240^\circ]$ \\
+\hline
+R11 & Escenarios fijos de entrenamiento y de prueba, sorteados por separado & 300 y 500 \\
+\hline
+R12 & Duración máxima de un incendio (hasta que llega el combate) & $T_{max} = 45$ pasos \\
+\hline
+R13 & Parámetros del AG & $N=100$, $G=200$, $p_c=0.9$, $p_m = 1/32$ \\
+\hline
+R14 & Comparación justa: todos los métodos con el mismo presupuesto y en escenarios no vistos & 4 métodos de referencia \\
+\hline
+\end{tabularx}
+\caption{Requerimientos y restricciones del problema (valores de la corrida completa).}
+\label{TBL_Requerimientos}
+\end{table}
+
+\subsection{Análisis y Diseño}
+\subsubsection{Variables de Decisión}
+\label{PAR_VariablesDecision}
+Se identifican $n = 4$ variables de decisión por brecha; con $K = 8$ brechas el problema tiene $4K = 32$ variables reales, según se describen en la tabla~\ref{TBL_VariablesDecision}.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{|c|p{2.6cm}|X|X|}
+        \hline
+        \textbf{Id.} & \textbf{Variable de Decisión} & \textbf{Descripción} & \textbf{Efecto}\\
+        \hline
+        $x_k$ & Inicio en el eje este (m) & Coordenada horizontal donde inicia la brecha $k$, $0 \le x_k \le$ ancho del área. & Junto con $y_k$ decide qué parte del terreno se protege; una brecha lejos de las rutas del fuego no detiene nada.\\
+        \hline
+        $y_k$ & Inicio en el eje sur (m) & Coordenada vertical donde inicia la brecha $k$, $0 \le y_k \le$ alto del área (la fila 0 es el norte). & Igual que $x_k$; además define sobre qué vegetación y pendiente se construye, y con ello el costo.\\
+        \hline
+        $\alpha_k$ & Ángulo (grados) & Orientación de la brecha, medida desde el este en sentido horario (0° = este, 90° = sur). Es un gen circular. & Una brecha perpendicular al avance del fuego (que sigue al viento) corta más frente que una paralela.\\
+        \hline
+        $L_k$ & Longitud (m) & Largo de la brecha, $L_{min} \le L_k \le L_{max}$. & Más longitud cubre más frente de fuego pero cuesta más y desmonta más vegetación.\\
+        \hline
+    \end{tabularx}
+    \caption{Variables de decisión (se repiten para cada brecha $k = 1,\dots,K$).}
+    \label{TBL_VariablesDecision}
+\end{table}
+
+\subsubsection{Solución o Individuo}
+Cada individuo es un \textbf{plan de brechas} codificado como un vector de 32 números reales, agrupados en 8 bloques de 4 genes (Figura~\ref{FIG_INDIVIDUO}):
+\begin{equation}
+x = (x_1, y_1, \alpha_1, L_1,\; x_2, y_2, \alpha_2, L_2,\; \dots,\; x_K, y_K, \alpha_K, L_K)
+\label{EQ_Individuo}
+\end{equation}
+Cada bloque es un segmento de recta: la brecha $k$ va de $(x_k, y_k)$ en la dirección $\alpha_k$ una longitud $L_k$, y se dibuja sobre la cuadrícula marcando como \emph{sin combustible} las celdas por las que pasa. Se eligieron segmentos y no celdas sueltas porque un cromosoma binario por celda tendría \num{6400} genes y produciría puntos dispersos que no frenan nada; con segmentos, cada brecha es siempre una línea continua.
+
+Las restricciones que debe observar un individuo son: (1) cada gen dentro de su rango (los ángulos dan la vuelta con $\alpha \bmod 360^\circ$, los demás se recortan); (2) los tramos fuera del mapa, sobre agua o sobre poblados no se construyen ni cuestan; y (3) el costo total no excede el presupuesto. Esta última se garantiza con un operador de \emph{reparación}: si el plan se pasa, todas sus brechas se acortan en la misma proporción $f$, buscada por bisección (25 iteraciones), hasta que cabe. Si ni con todas las brechas en $L_{min}$ cabe, el plan queda como infactible y se penaliza en la dominancia (Ecuación~\ref{EQ_Violacion}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  % Cromosoma
+  \foreach \k/\c in {1/kverdeclaro,2/kazulclaro,3/kverdeclaro} {
+    \foreach \g/\t in {0/{$x_{\k}$},1/{$y_{\k}$},2/{$\alpha_{\k}$},3/{$L_{\k}$}} {
+      \node[gen, fill=\c] at ({(\k-1)*3.1 + \g*0.7}, 0) {\t};
+    }
+    \draw[decorate, decoration={brace, amplitude=4pt}] ({(\k-1)*3.1 - 0.35}, 0.45) -- ({(\k-1)*3.1 + 2.45}, 0.45) node[midway, above=4pt, font=\scriptsize] {brecha \k};
+  }
+  \node at (9.45, 0) {$\cdots$};
+  \foreach \g/\t in {0/{$x_8$},1/{$y_8$},2/{$\alpha_8$},3/{$L_8$}} {
+    \node[gen, fill=kazulclaro] at ({10.15 + \g*0.7}, 0) {\t};
+  }
+  \draw[decorate, decoration={brace, amplitude=4pt}] (9.8, 0.45) -- (12.6, 0.45) node[midway, above=4pt, font=\scriptsize] {brecha 8};
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}] (-0.35, -0.45) -- (12.6, -0.45) node[midway, below=5pt, font=\scriptsize] {cromosoma de $4K = 32$ genes reales};
+  % Significado geométrico
+  \begin{scope}[shift={(2.2,-5.6)}]
+    \draw[step=0.5, kgris!60, very thin] (0,0) grid (5,3.5);
+    \node[font=\scriptsize, anchor=south west] at (0,3.5) {cuadrícula (fila 0 = norte)};
+    \draw[-{Stealth}, thick] (0,3.5) -- (5.4,3.5) node[right, font=\scriptsize] {$x$ (este)};
+    \draw[-{Stealth}, thick] (0,3.5) -- (0,-0.4) node[below, font=\scriptsize] {$y$ (sur)};
+    \coordinate (ini) at (1.0,2.75);
+    \coordinate (fin) at ($(ini)+(-30:3.6)$);
+    % Celdas por las que pasa el segmento (y la de esquina que lo hace 4-conexo).
+    \foreach \cx/\cy in {1.25/2.75,1.75/2.75,1.75/2.25,2.25/2.25,2.25/1.75,2.75/1.75,3.25/1.75,3.25/1.25,3.75/1.25,4.25/1.25,4.25/0.75} {
+      \node[fill=knaranja!70, minimum size=5mm, inner sep=0pt, opacity=0.6] at (\cx,\cy) {};
+    }
+    \draw[very thick, kverde] (ini) -- (fin);
+    \fill (ini) circle (2pt) node[above left, font=\scriptsize] {$(x_k, y_k)$};
+    \draw[dashed] (ini) -- ++(1.4,0);
+    \draw[->] ($(ini)+(0.9,0)$) arc (0:-30:0.9) node[midway, right, font=\scriptsize] {$\alpha_k$};
+    \path (ini) -- (fin) node[midway, above right, font=\scriptsize] {$L_k$};
+  \end{scope}
+  \node[font=\scriptsize, text width=45mm, align=left] at (10.6,-3.9) {Celdas naranjas: brecha trazada,\\sin combustible.\\Los tramos fuera del mapa, sobre\\agua o poblados no se construyen.};
+\end{tikzpicture}
+\caption{Estructura del individuo: 8 bloques de 4 genes reales (arriba) y significado geométrico de un bloque sobre la cuadrícula del mapa (abajo).}
+\label{FIG_INDIVIDUO}
+\end{figure}
+
+\subsubsection{Variables a optimizar}
+\label{PAR_VariablesOptimizar}
+Con base en las variables de decisión mencionadas en el apartado~\ref{PAR_VariablesDecision}, se definieron $m = 4$ variables a optimizar, según se describen en la tabla~\ref{TBL_VariablesOptimizar}. Todas se \textbf{minimizan}.
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{|c|p{2.6cm}|X|X|}
+        \hline
+        \textbf{Id.} & \textbf{Variable a Optimizar} & \textbf{Descripción} & \textbf{Variables de decisión involucradas}\\
+        \hline
+        $A$ & Área quemada (ha) & Hectáreas que arden en promedio en los escenarios de incendio, simulando el fuego con las brechas del plan. & Todas: la posición, el ángulo y la longitud deciden qué celdas quedan sin combustible.\\
+        \hline
+        $V$ & Valor afectado (ha ponderadas) & Hectáreas quemadas de poblados, infraestructura, zona núcleo y cultivos, cada una multiplicada por el peso de su zona. & Todas, igual que $A$.\\
+        \hline
+        $C$ & Costo de brechas (pesos) & Suma del costo de desmonte por metro de cada tramo construido; depende de la vegetación, la densidad y la pendiente de cada celda. & $x_k, y_k, \alpha_k$ (por dónde pasa) y $L_k$ (cuánto mide).\\
+        \hline
+        $I$ & Impacto ecológico (ha equivalentes) & Valor ecológico de la vegetación desmontada por la franja de ancho $w$. & $x_k, y_k, \alpha_k$ y $L_k$, igual que $C$.\\
+        \hline
+    \end{tabularx}
+    \caption{Variables a optimizar}
+    \label{TBL_VariablesOptimizar}
+\end{table}
+
+\paragraph{Simulación del fuego.} El área quemada y el valor afectado se obtienen simulando incendios con el autómata celular de Alexandridis et al.~\cite{Alexandridis2008}. En cada paso, una celda en llamas $o$ intenta encender a cada vecina $v$ de su vecindad de Moore con probabilidad
+\begin{equation}
+p_{burn}(o\to v) = p_h\,(1 + p_{veg}(v))\,(1 + p_{den}(v))\,p_w\,p_s,
+\label{EQ_PBurn}
+\end{equation}
+\begin{equation}
+p_w = \exp\!\big(V(c_1 + c_2(\cos\theta_w - 1))\big), \qquad
+p_s = \exp(a\,\theta_s), \quad \theta_s = \arctan\frac{h(v) - h(o)}{d},
+\label{EQ_VientoPendiente}
+\end{equation}
+donde $p_h = 0.58$, $c_1 = 0.045$, $c_2 = 0.131$ y $a = 0.078$ son los parámetros publicados por Alexandridis et al., $\theta_w$ es el ángulo entre la dirección de avance y la del viento, $h$ la elevación y $d$ la distancia entre centros de celda. Las brechas son celdas sin combustible: el fuego no entra en ellas. Para que la comparación entre planes sea justa, el número aleatorio de cada intento de propagación es una función de la semilla del escenario, la celda de origen y la dirección (\emph{azar común}): dos planes en el mismo escenario tienen exactamente la misma ``suerte'' y solo difieren por sus brechas.
+
+Sea $B_s(x)$ el conjunto de celdas que arden en el escenario $s$ con el plan $x$, $S$ el número de escenarios y $A_c$ el área de una celda en hectáreas. Las variables $A$ y $V$ se calculan con las ecuaciones~\ref{EQ_Area} y~\ref{EQ_Valor}:
+\begin{equation}
+A(x) = \frac{1}{S}\sum_{s=1}^{S} |B_s(x)|\cdot A_c
+\label{EQ_Area}
+\end{equation}
+\begin{equation}
+V(x) = \frac{1}{S}\sum_{s=1}^{S}\;\sum_{c\in B_s(x)} \mathrm{peso}(\mathrm{zona}(c))\cdot A_c
+\label{EQ_Valor}
+\end{equation}
+con los pesos de la Tabla~\ref{TBL_Zonas}: 10 para poblado, 6 para infraestructura, 4 para zona núcleo, 2 para cultivo y 0 para el resto.
+
+El costo y el impacto se calculan recorriendo cada brecha en tramos de un cuarto de celda, $ds = L'_k/n$, y sumando solo los tramos que caen en celdas construibles $c_{ki}$ (Ecuaciones~\ref{EQ_Costo} y~\ref{EQ_Impacto}):
+\begin{equation}
+\begin{gathered}
+C(x) = \sum_{k=1}^{K}\sum_{i} ds\cdot \mathrm{costo}_m(c_{ki}),\\
+\mathrm{costo}_m(c) = \mathrm{costo\_desm}(veg)\cdot f_{costo}(den)\cdot\Big(1 + \frac{\mathrm{pend}(c)}{30^\circ}\Big)
+\end{gathered}
+\label{EQ_Costo}
+\end{equation}
+\begin{equation}
+\begin{gathered}
+I(x) = \sum_{k=1}^{K}\sum_{i} ds\cdot \mathrm{impacto}_m(c_{ki}),\\
+\mathrm{impacto}_m(c) = \mathrm{valor\_ecol}(veg)\cdot f_{ecol}(den)\cdot \frac{w}{10\,000}
+\end{gathered}
+\label{EQ_Impacto}
+\end{equation}
+donde $\mathrm{pend}(c) = \arctan\sqrt{(\partial h/\partial x)^2 + (\partial h/\partial y)^2}$ es la pendiente del terreno en grados (a $30^\circ$ abrir la brecha cuesta el doble que en terreno plano) y $\mathrm{costo\_desm}$, $f_{costo}$, $\mathrm{valor\_ecol}$ y $f_{ecol}$ salen de los catálogos (Tablas~\ref{TBL_Vegetacion} y~\ref{TBL_Densidad}).
+Por ejemplo, 1 km de brecha en bosque de pino-encino denso con $15^\circ$ de pendiente cuesta $1000\cdot 42\cdot 1.3\cdot 1.5 = \num{81900}$ pesos e impacta $0.96$ ha equivalentes; el mismo kilómetro en pastizal ralo y plano cuesta \num{11200} pesos e impacta $0.105$ ha. Por eso minimizar el impacto empuja las brechas hacia vegetación de menor valor.
+
+La restricción de presupuesto se mide con la violación relativa:
+\begin{equation}
+\mathrm{viol}(x) = \frac{\max(0,\; C(x) - P)}{P}
+\label{EQ_Violacion}
+\end{equation}
+
+\subsubsection{Objetivos de Optimización}
+Como resumen de las variables de optimización, mencionadas en el apartado~\ref{PAR_VariablesOptimizar}, se presenta la tabla~\ref{TBL_ObjetivosOptimizacion}.
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabularx}{\textwidth}{|c|c|X|X|}
+        \hline
+        \textbf{Identificador} & \textbf{Fórmula} & \textbf{Objetivo de Optimización}&\textbf{Valores}\\
+        \hline
+        $A$ & Ec.~\ref{EQ_Area} & Minimizar & $0 \le A \le$ área del mapa (\num{6400} ha)\\
+        \hline
+        $V$ & Ec.~\ref{EQ_Valor} & Minimizar (maximizar protección) & $V \ge 0$\\
+        \hline
+        $C$ & Ec.~\ref{EQ_Costo} & Minimizar, sujeto a $C \le P$ & $0 \le C \le P = \num{350000}$ pesos\\
+        \hline
+        $I$ & Ec.~\ref{EQ_Impacto} & Minimizar & $I \ge 0$\\
+        \hline
+    \end{tabularx}
+    \caption{Variables y objetivos de optimización.}
+    \label{TBL_ObjetivosOptimizacion}
+\end{table}
+
+El problema queda formulado como:
+\begin{equation}
+\min_{x}\; F(x) = \big(A(x),\, V(x),\, C(x),\, I(x)\big) \quad \text{sujeto a} \quad C(x) \le P
+\label{EQ_Problema}
+\end{equation}
+
+\subsection{Base de conocimientos}
+El sistema usa una base de conocimiento fija (catálogos y mapas, en la carpeta \texttt{src/\allowbreak kanan/\allowbreak dominio/}) que define los escenarios y permite calcular las variables de optimización. Los valores de $p_{veg}$ y $p_{den}$ de agricultura, pino y las tres densidades vienen de Alexandridis et al.~\cite{Alexandridis2008}; los demás valores, los costos y los valores ecológicos son supuestos razonados declarados en el propio archivo \texttt{catalogos.py}, no mediciones de campo.
+
+\begin{itemize}
+    \item \textbf{Catálogo de vegetación} (Tabla~\ref{TBL_Vegetacion}): siete tipos con su combustibilidad, $p_{veg}$, valor ecológico y costo de desmonte por metro.
+    \item \textbf{Catálogo de densidad} (Tabla~\ref{TBL_Densidad}): tres niveles con $p_{den}$ y factores de costo y ecológico.
+    \item \textbf{Catálogo de zonas de valor} (Tabla~\ref{TBL_Zonas}): peso de una hectárea quemada en cada tipo de zona.
+    \item \textbf{Mapa del área de estudio}: capas por celda de vegetación, densidad, elevación, zona de valor, caminos y probabilidad de ignición. Hay dos fuentes: un \emph{mapa sintético} que imita los rasgos de La Sepultura (sierra que sube hacia el noreste, vegetación ordenada por altitud, un río, tres poblados con cultivos y la parte alta como zona núcleo) y un \emph{mapa de INEGI} para cualquier rectángulo de Chiapas, armado con el Continuo de Elevaciones Mexicano 3.0~\cite{INEGICEM}, la carta de Uso del Suelo y Vegetación~\cite{INEGIUSV}, localidades, red vial, corrientes perennes, servicios públicos y los polígonos de zonas núcleo de CONANP~\cite{CONANPZN}. Las clases de vegetación de INEGI se asignan a los siete tipos del catálogo.
+    \item \textbf{Probabilidad de ignición}: como casi todos los incendios son de origen humano, el riesgo crece cerca de caminos y cultivos: $r(c) = 0.15 + e^{-d(c)/3}$, donde $d(c)$ es la distancia en celdas al camino o cultivo más cercano, y $P_{ign}(c) = r(c)/\sum r$. No hay ignición sin combustible ni dentro de poblados.
+    \item \textbf{Modelo de propagación}: reglas y parámetros del autómata (Ecuaciones~\ref{EQ_PBurn} y~\ref{EQ_VientoPendiente}).
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|l|c|r|r|r|}
+\hline
+\textbf{Vegetación} & \textbf{Combustible} & $\boldsymbol{p_{veg}}$ & \textbf{Valor ecológico} & \textbf{Costo (pesos/m)} \\
+\hline
+Agua & no & 0.0 & 0.00 & 0 \\
+Pastizal & sí & $-0.1$ & 0.15 & 14 \\
+Agricultura & sí & $-0.3$ & 0.05 & 10 \\
+Selva baja caducifolia & sí & 0.0 & 0.60 & 30 \\
+Bosque de pino-encino & sí & 0.4 & 0.80 & 42 \\
+Bosque mesófilo & sí & 0.1 & 1.00 & 55 \\
+Poblado & sí & $-0.4$ & 0.00 & no se construye \\
+\hline
+\end{tabular}
+\caption{Catálogo de vegetación (\texttt{src/kanan/dominio/catalogos.py}).}
+\label{TBL_Vegetacion}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\begin{minipage}{0.52\textwidth}
+\centering
+\begin{tabular}{|l|r|r|r|}
+\hline
+\textbf{Densidad} & $\boldsymbol{p_{den}}$ & \textbf{F. costo} & \textbf{F. ecológico} \\
+\hline
+Rala & $-0.4$ & 0.8 & 0.7 \\
+Normal & 0.0 & 1.0 & 1.0 \\
+Densa & 0.3 & 1.3 & 1.2 \\
+\hline
+\end{tabular}
+\caption{Catálogo de densidad.}
+\label{TBL_Densidad}
+\end{minipage}\hfill
+\begin{minipage}{0.44\textwidth}
+\centering
+\begin{tabular}{|l|r|}
+\hline
+\textbf{Zona de valor} & \textbf{Peso} \\
+\hline
+Poblado & 10 \\
+Infraestructura & 6 \\
+Zona núcleo & 4 \\
+Cultivo & 2 \\
+Sin zona & 0 \\
+\hline
+\end{tabular}
+\caption{Catálogo de zonas de valor.}
+\label{TBL_Zonas}
+\end{minipage}
+\end{table}
+
+\subsection{Función de Aptitud}
+\label{PAR_Aptitud}
+Tomando como referencia la tabla~\ref{TBL_ObjetivosOptimizacion}, las soluciones generadas por el algoritmo genético se evalúan con el objetivo de identificar cuál es mejor. En Kanan la aptitud de un individuo \textbf{no es un número}: es el vector de sus cuatro objetivos, $F(x) = (A, V, C, I)$, más su violación de presupuesto (Ecuación~\ref{EQ_Violacion}). Los individuos se ordenan con la dominancia de Pareto con restricciones de Deb~\cite{Deb2002}: $x_i$ domina a $x_j$ ($x_i \prec x_j$) si
+\begin{equation}
+\begin{cases}
+\mathrm{viol}(x_i) = \mathrm{viol}(x_j) = 0 \;\wedge\; f_m(x_i) \le f_m(x_j)\;\forall m \;\wedge\; \exists m: f_m(x_i) < f_m(x_j), & \text{o}\\
+\mathrm{viol}(x_i) = 0 \;\wedge\; \mathrm{viol}(x_j) > 0, & \text{o}\\
+\mathrm{viol}(x_i) > 0 \;\wedge\; \mathrm{viol}(x_j) > 0 \;\wedge\; \mathrm{viol}(x_i) < \mathrm{viol}(x_j).
+\end{cases}
+\label{EQ_Dominancia}
+\end{equation}
+Con esa relación cada individuo recibe un \textbf{rango} $r(x)$ (0 para el frente que nadie domina, 1 para el siguiente, y así sucesivamente) y una \textbf{distancia de apiñamiento} dentro de su frente,
+\begin{equation}
+CD(x_i) = \sum_{m=1}^{4} \frac{f_m(x_{i+1}) - f_m(x_{i-1})}{f_m^{max} - f_m^{min}},
+\label{EQ_Apinamiento}
+\end{equation}
+con los individuos del frente ordenados por cada objetivo $m$ y $CD = \infty$ en los extremos. La aptitud que usa el algoritmo para seleccionar y podar es el \emph{operador de comparación por apiñamiento}~\cite{Deb2002}:
+\begin{equation}
+x_i \succ_n x_j \iff r(x_i) < r(x_j) \;\vee\; \big(r(x_i) = r(x_j) \wedge CD(x_i) > CD(x_j)\big)
+\label{EQ_FuncionAptitud}
+\end{equation}
+Es decir, es mejor el individuo de menor rango y, a igual rango, el que está en una zona menos poblada del frente.
+
+\paragraph{Por qué no se usa una aptitud escalar.} La plantilla del curso propone combinar los objetivos en una fórmula, por ejemplo $\frac{1}{1+C}\times Q$. En este problema se decidió no hacerlo por cuatro razones:
+\begin{enumerate}
+  \item \textbf{Las unidades no se pueden comparar.} $A$ y $V$ se miden en hectáreas, $C$ en pesos e $I$ en hectáreas equivalentes de vegetación valiosa. Cualquier suma ponderada requiere decidir de antemano cuántos pesos vale una hectárea quemada de zona núcleo, y esa decisión le corresponde a quien administra la reserva, no al algoritmo.
+  \item \textbf{Los pesos fijarían una sola respuesta.} Con una función escalar el AG entrega un único plan, el óptimo para esos pesos; con NSGA-II se obtiene en una sola corrida todo el frente de compromisos (desde el plan que más protege hasta el más barato que todavía reduce el área quemada) y quien decide elige con la información completa.
+  \item \textbf{Las sumas ponderadas no alcanzan todo el frente.} Una combinación lineal de objetivos solo puede encontrar los puntos de la parte convexa del frente de Pareto; los compromisos en zonas no convexas quedan fuera para cualquier elección de pesos~\cite{Deb2001}.
+  \item \textbf{La fórmula de la plantilla tiene un problema de escala.} Con costos del orden de $10^5$ pesos, $\frac{1}{1+C}$ es prácticamente cero para cualquier plan que construya algo, y el algoritmo preferiría no construir ninguna brecha.
+\end{enumerate}
+La restricción de presupuesto tampoco se maneja con una penalización arbitraria: la reparación la cumple casi siempre y la dominancia con restricciones (Ecuación~\ref{EQ_Dominancia}) ordena a los pocos planes que no caben.
+
+Para medir el avance del algoritmo con un solo número se usa el \textbf{hipervolumen}~\cite{Zitzler2000}: la fracción de una caja de referencia que domina el frente de cada generación. Los objetivos se normalizan con el punto ideal $z^*$ (el mínimo de toda la corrida) y el de referencia $r$ (el peor valor de la población inicial), y se estima por Monte Carlo con \num{20000} puntos uniformes $q$, los mismos en todas las generaciones:
+\begin{equation}
+HV \approx \frac{1}{M}\,\#\{\,q : \exists\,x \in \text{frente con } \tilde f(x) \le q\,\}, \qquad \tilde f(x) = \frac{f(x) - z^*}{r - z^*}
+\label{EQ_Hipervolumen}
+\end{equation}
+
+\paragraph{Elección de los tres planes que se presentan.} Del frente final se eligen tres planes representativos, con los objetivos normalizados a $[0,1]$ dentro del frente: \emph{menor área quemada} ($\arg\min A$); \emph{menor costo e impacto} ($\arg\min \tilde C + \tilde I$ entre los planes que logran al menos la cuarta parte de la mejor reducción de área, porque sin ese piso el elegido sería siempre ``no construir nada''); y \emph{más equilibrado} (el más cercano al punto ideal, $\arg\min \lVert \tilde F \rVert_2$, distinto de los anteriores y nunca más barato que el de menor costo).
+\clearpage
+\section{Implementación}
+Kanan está escrito en Python 3 con NumPy y Numba (las funciones más costosas se compilan y se paralelizan), Matplotlib para las figuras y Streamlit para la aplicación. NSGA-II es una implementación propia, sin bibliotecas de algoritmos genéticos. Los listados de esta sección son copias literales del código fuente (\texttt{src/kanan/}); la carpeta \texttt{codigo/} del reporte contiene los fragmentos.
+
+\subsection{Función de Aptitud}
+En el listado~\ref{CODE::FuncionAptitud} se muestra la implementación de la función de aptitud (Ecuaciones~\ref{EQ_Area} a~\ref{EQ_Violacion}): la clase \texttt{Evaluador} traza las brechas de toda la población, simula cada plan en todos los escenarios y devuelve la matriz de objetivos y la violación de presupuesto. El costo y el impacto se calculan al trazar las brechas (Listado~\ref{CODE::Trazar}) y el área y el valor afectado al simular el fuego (Listados~\ref{CODE::Propagar} y~\ref{CODE::Factores}). El ordenamiento por rango y apiñamiento (Ecuaciones~\ref{EQ_Dominancia} y~\ref{EQ_Apinamiento}), que convierte esos vectores en la aptitud que usa el algoritmo, está en los Listados~\ref{CODE::Dominancia} y~\ref{CODE::Apinamiento}.
+\lstinputlisting[language=Python, caption={[Función de aptitud: los cuatro objetivos y la violación de cada plan]Función de aptitud: los cuatro objetivos y la violación de cada plan (\texttt{optimizacion/aptitud.py}).}, label={CODE::FuncionAptitud}]{codigo/aptitud_evaluador.py}
+
+\lstinputlisting[language=Python, caption={[Trazado de las brechas sobre la cuadrícula; devuelve el costo y el impacto ecológico]Trazado de las brechas sobre la cuadrícula; devuelve el costo y el impacto ecológico (Ecs.~\ref{EQ_Costo} y~\ref{EQ_Impacto}) (\texttt{dominio/plan.py}).}, label={CODE::Trazar}]{codigo/trazar_brechas.py}
+
+\lstinputlisting[language=Python, caption={[Propagación de un incendio con el autómata celular]Propagación de un incendio con el autómata celular (Ec.~\ref{EQ_PBurn}) (\texttt{simulacion/automata.py}).}, label={CODE::Propagar}]{codigo/simulador_propagar.py}
+
+\lstinputlisting[language=Python, caption={[Factores de pendiente y de viento]Factores de pendiente y de viento (Ec.~\ref{EQ_VientoPendiente}) (\texttt{simulacion/automata.py}).}, label={CODE::Factores}]{codigo/factores_viento_pendiente.py}
+
+\lstinputlisting[language=Python, caption={[Dominancia con restricciones y ordenamiento no dominado]Dominancia con restricciones y ordenamiento no dominado (Ec.~\ref{EQ_Dominancia}) (\texttt{optimizacion/nsga2.py}).}, label={CODE::Dominancia}]{codigo/dominancia.py}
+
+\lstinputlisting[language=Python, caption={[Distancia de apiñamiento]Distancia de apiñamiento (Ec.~\ref{EQ_Apinamiento}) (\texttt{optimizacion/nsga2.py}).}, label={CODE::Apinamiento}]{codigo/apinamiento.py}
+
+\subsection{Inicialización}
+La población inicial son $N$ planes con cada gen sorteado de manera uniforme dentro de su rango (Listado~\ref{CODE::Limites}): la posición dentro del área, el ángulo en $[0^\circ, 360^\circ)$ y la longitud en $[L_{min}, L_{max}]$. Como con el presupuesto por omisión (\num{350000} pesos, unos 8.6 km de brecha) el 81\,\% de los planes al azar lo exceden, cada plan se \textbf{repara} al nacer (Listado~\ref{CODE::Reparar}): se busca por bisección el mayor factor $f \in [0,1]$ que, aplicado a todas sus longitudes, deja el costo dentro del presupuesto. Así el algoritmo arranca con planes factibles y diversos. Antes de optimizar se sortean también los 300 escenarios de entrenamiento (punto de ignición según $P_{ign}$, velocidad y dirección del viento, y semilla del azar), que serán los mismos para todos los individuos de todas las generaciones.
+\lstinputlisting[language=Python, caption={[Población inicial uniforme y ajuste de los genes a su rango (gen circular para el ángulo)]Población inicial uniforme y ajuste de los genes a su rango (gen circular para el ángulo) (\texttt{optimizacion/nsga2.py}).}, label={CODE::FuncionInicializacion}]{codigo/inicializacion.py}
+
+\lstinputlisting[language=Python, caption={[Rango de cada gen del cromosoma]Rango de cada gen del cromosoma (\texttt{dominio/plan.py}).}, label={CODE::Limites}]{codigo/limites.py}
+
+\lstinputlisting[language=Python, caption={[Reparación por presupuesto: mayor factor de escala que cabe, por bisección]Reparación por presupuesto: mayor factor de escala que cabe, por bisección (\texttt{dominio/plan.py}).}, label={CODE::Reparar}]{codigo/reparar.py}
+
+\subsection{Generación de parejas}
+Las parejas se forman por \textbf{torneo binario} (Figura~\ref{FIG_Torneo}, Listado~\ref{CODE::FuncionEmparejamiento}): se sortean dos individuos y gana el de menor rango; si empatan, el de mayor distancia de apiñamiento (Ecuación~\ref{EQ_FuncionAptitud}). Se hacen $N$ torneos, y los ganadores se emparejan en orden: el primero de la primera mitad con el primero de la segunda, y así sucesivamente (Listado~\ref{CODE::Descendencia}). Se eligió el torneo porque es la selección de NSGA-II~\cite{Deb2002}: solo necesita comparar (no requiere una aptitud escalar ni normalizarla, como la ruleta), su presión selectiva es moderada y, al desempatar por apiñamiento, favorece a los planes de zonas poco exploradas del frente, lo que mantiene la diversidad.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=4mm and 7mm]
+  \node[cajag, text width=30mm] (pob) {Población $P_t$ ($N$ planes)\\\scriptsize con rango $r$ y apiñamiento $CD$};
+  \node[caja, right=10mm of pob, yshift=7mm, text width=22mm] (a) {Plan $a$\\\scriptsize $r = 0$, $CD = 0.8$};
+  \node[caja, right=10mm of pob, yshift=-7mm, text width=22mm] (b) {Plan $b$\\\scriptsize $r = 1$, $CD = \infty$};
+  \node[cajan, right=12mm of $(a)!0.5!(b)$, text width=27mm] (cmp) {¿$r(a) < r(b)$?\\\scriptsize si empatan: ¿$CD(a) \ge CD(b)$?};
+  \node[cajaa, right=9mm of cmp, text width=18mm] (gan) {Gana $a$};
+  \draw[flecha] (pob.east) -- node[above, font=\scriptsize, sloped]{azar} (a.west);
+  \draw[flecha] (pob.east) -- node[below, font=\scriptsize, sloped]{azar} (b.west);
+  \draw[flecha] (a.east) -- (cmp);
+  \draw[flecha] (b.east) -- (cmp);
+  \draw[flecha] (cmp) -- (gan);
+  % emparejamiento
+  \begin{scope}[shift={(0,-3.1)}]
+    \foreach \i in {1,...,8} {
+      \node[gen, fill=kazulclaro, minimum width=9mm] (g\i) at ({\i*1.15}, 0) {$g_{\i}$};
+    }
+    \node[font=\scriptsize, anchor=east] at (0.4,0) {$N$ ganadores:};
+    \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (0.7,-0.5) -- (5.0,-0.5) node[midway, below=4pt, font=\scriptsize]{padres $a$ (primera mitad)};
+    \draw[decorate, decoration={brace, amplitude=4pt, mirror}] (5.3,-0.5) -- (9.6,-0.5) node[midway, below=4pt, font=\scriptsize]{padres $b$ (segunda mitad)};
+    \foreach \i/\j in {1/5,2/6,3/7,4/8} { \draw[kverde, thick, bend left=35] (g\i.north) to (g\j.north); }
+    \node[font=\scriptsize, text width=33mm, anchor=west] at (9.9,0.2) {pareja $i$: $(g_i,\, g_{i+N/2})$};
+  \end{scope}
+\end{tikzpicture}
+\caption{Generación de parejas: torneo binario por rango y apiñamiento (arriba), repetido $N$ veces; los ganadores se emparejan mitad contra mitad (abajo, ejemplo con $N = 8$).}
+\label{FIG_Torneo}
+\end{figure}
+
+\lstinputlisting[language=Python, caption={[Torneo binario por rango y apiñamiento]Torneo binario por rango y apiñamiento (\texttt{optimizacion/nsga2.py}).}, label={CODE::FuncionEmparejamiento}]{codigo/torneo.py}
+
+\lstinputlisting[language=Python, caption={[Formación de parejas y aplicación de cruza, mutación y reparación]Formación de parejas y aplicación de cruza, mutación y reparación (\texttt{optimizacion/nsga2.py}).}, label={CODE::Descendencia}]{codigo/descendencia.py}
+
+\subsection{Cruza}
+Cada pareja se cruza con probabilidad $p_c = 0.9$, en dos niveles (Figura~\ref{FIG_Cruza}, Listado~\ref{CODE::FuncionCruza}):
+\begin{enumerate}
+  \item \textbf{Intercambio de brechas completas}: cada una de las $K$ brechas (sus 4 genes juntos) se intercambia entre los padres con probabilidad $0.5$. Es una cruza uniforme por bloques: los hijos heredan brechas enteras que ya demostraron funcionar en su posición, en lugar de mezclar la $x$ de una brecha con el ángulo de otra.
+  \item \textbf{Cruza binaria simulada (SBX)}~\cite{DebAgrawal1995} sobre los genes, con índice de distribución $\eta_c = 15$; cada gen se cruza con probabilidad $0.5$:
+  \begin{equation}
+  \begin{gathered}
+  \beta = \begin{cases} (2u)^{\frac{1}{\eta_c+1}} & u \le 0.5\\[2pt] \big(\frac{1}{2(1-u)}\big)^{\frac{1}{\eta_c+1}} & u > 0.5\end{cases}\\[4pt]
+  h_1 = \tfrac12\big((1+\beta)p_1 + (1-\beta)p_2\big),\;\; h_2 = \tfrac12\big((1-\beta)p_1 + (1+\beta)p_2\big)
+  \end{gathered}
+  \label{EQ_SBX}
+  \end{equation}
+  SBX es la cruza estándar de NSGA-II para genes reales: los hijos quedan cerca de los padres (con $\eta_c = 15$, casi siempre muy cerca), lo que permite ajustar finamente la posición, el ángulo y la longitud de una brecha útil.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \foreach \k in {1,...,4} {
+    \node[gen, fill=kverdeclaro, minimum width=13mm] (p\k) at ({\k*1.4}, 0) {brecha \k};
+    \node[gen, fill=kazulclaro, minimum width=13mm] (q\k) at ({\k*1.4}, -0.9) {brecha \k};
+  }
+  \node[font=\small, anchor=east] at (0.6,0) {Padre $a$};
+  \node[font=\small, anchor=east] at (0.6,-0.9) {Padre $b$};
+  \node[font=\scriptsize, anchor=west] at (6.2,-0.45) {$\cdots\ K = 8$};
+  \node[font=\scriptsize] at (1.4, 0.6) {};
+  \foreach \k in {2,4} { \draw[{Stealth}-{Stealth}, knaranja, thick] (p\k.east) ++(0.05,0) to[bend left=50] ($(q\k.east)+(0.05,0)$); }
+  \node[font=\scriptsize, text width=34mm, anchor=west, knaranja] at (7.3,0.1) {1) se intercambian bloques completos (aquí 2 y 4, cada uno con prob. 0.5)};
+  \begin{scope}[shift={(0,-2.6)}]
+    \foreach \k/\c in {1/kverdeclaro,2/kazulclaro,3/kverdeclaro,4/kazulclaro} { \node[gen, fill=\c, minimum width=13mm] (h\k) at ({\k*1.4}, 0) {brecha \k}; }
+    \foreach \k/\c in {1/kazulclaro,2/kverdeclaro,3/kazulclaro,4/kverdeclaro} { \node[gen, fill=\c, minimum width=13mm] (j\k) at ({\k*1.4}, -0.9) {brecha \k}; }
+    \node[font=\small, anchor=east] at (0.6,0) {Hijo $a'$};
+    \node[font=\small, anchor=east] at (0.6,-0.9) {Hijo $b'$};
+    \node[font=\scriptsize, text width=34mm, anchor=west] at (7.3,-0.45) {2) SBX en cada gen (prob. 0.5): $x$, $y$, $\alpha$ y $L$ se mezclan alrededor de los valores de los padres};
+    % distribución SBX
+    \begin{scope}[shift={(1.0,-2.6)}, yscale=1.2]
+      \draw[->] (0,0) -- (5.2,0) node[right, font=\scriptsize] {valor del gen};
+      \draw[domain=0.2:5.0, samples=120, smooth, kazul, thick] plot (\x, {exp(-((\x-1.6)^2)/0.08) + exp(-((\x-3.6)^2)/0.08)});
+      \draw[dashed] (1.6,0) node[below, font=\scriptsize] {$p_1$} -- (1.6,1.05);
+      \draw[dashed] (3.6,0) node[below, font=\scriptsize] {$p_2$} -- (3.6,1.05);
+      \node[font=\scriptsize, text width=48mm, anchor=west] at (5.5,0.55) {densidad de los hijos con $\eta_c = 15$: concentrada cerca de cada padre};
+    \end{scope}
+  \end{scope}
+  \draw[flecha] (2.8,-1.4) -- (2.8,-2.15);
+\end{tikzpicture}
+\caption{Cruza en dos niveles: intercambio de brechas completas y cruza binaria simulada (SBX) sobre los genes reales.}
+\label{FIG_Cruza}
+\end{figure}
+
+\lstinputlisting[language=Python, caption={[Cruza: intercambio de bloques (brechas completas) y SBX]Cruza: intercambio de bloques (brechas completas) y SBX (\texttt{optimizacion/nsga2.py}).}, label={CODE::FuncionCruza}]{codigo/cruza.py}
+
+\subsection{Mutación}
+Cada gen de cada hijo muta con probabilidad $p_m = 1/32$ (en promedio un gen por plan) con la \textbf{mutación polinomial} de índice $\eta_m = 20$ (Figura~\ref{FIG_Mutacion}, Listado~\ref{CODE::FuncionMutacion}):
+\begin{equation}
+\delta = \begin{cases} (2u)^{\frac{1}{\eta_m+1}} - 1 & u < 0.5\\[2pt] 1 - (2(1-u))^{\frac{1}{\eta_m+1}} & u \ge 0.5\end{cases}, \qquad x' = x + \delta\,(\text{superior} - \text{inferior})
+\label{EQ_Mutacion}
+\end{equation}
+Según el gen que toque, la mutación \emph{desplaza} una brecha ($x$ o $y$), la \emph{rota} ($\alpha$) o la \emph{alarga o acorta} ($L$). Con $\eta_m = 20$ casi todos los cambios son pequeños (ajuste fino) y de vez en cuando uno grande (exploración). Después de mutar, los ángulos dan la vuelta ($\alpha \bmod 360^\circ$), los demás genes se recortan a su rango y se aplica la reparación por presupuesto, de modo que todo hijo es un plan válido. Se eligió la mutación polinomial porque es la pareja natural de SBX en NSGA-II y está acotada al rango de cada gen.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \foreach \g/\t in {0/{$x_3$},1/{$y_3$},2/{$\alpha_3$},3/{$L_3$}} { \node[gen, fill=kverdeclaro] at ({\g*0.8}, 0) {\t}; }
+  \node[gen, fill=knaranjaclaro, draw=knaranja, thick] at (1.6,0) {$\alpha_3$};
+  \node[font=\scriptsize, anchor=east] at (-0.5,0) {brecha 3 del hijo};
+  \node[font=\scriptsize, knaranja] at (1.6,0.65) {muta (prob. $1/32$)};
+  \begin{scope}[shift={(4.2,-0.9)}]
+    \draw[->] (-1.2,0) -- (1.3,0) node[right, font=\scriptsize] {$\delta$};
+    \draw[domain=-1:1, samples=150, smooth, knaranja, thick] plot (\x, {1.6*(1-abs(\x))^20 + 0.02});
+    \draw (-1,0.05) -- (-1,-0.05) node[below, font=\scriptsize] {$-1$};
+    \draw (1,0.05) -- (1,-0.05) node[below, font=\scriptsize] {$1$};
+    \draw (0,0.05) -- (0,-0.05) node[below, font=\scriptsize] {$0$};
+    \node[font=\scriptsize, align=center] at (0,1.95) {distribución de $\delta$ con $\eta_m = 20$};
+  \end{scope}
+  \begin{scope}[shift={(8.2,-1.6)}]
+    \draw[kgris!60, step=0.4, very thin] (0,0) grid (3.2,2.4);
+    \draw[very thick, kverde] (0.4,1.6) -- ++(-20:2.4);
+    \draw[very thick, knaranja, dashed] (0.4,1.6) -- ++(-55:2.0);
+    \draw[->] (1.2,1.6) arc (0:-50:0.8);
+    \node[font=\scriptsize, align=center] at (1.6,2.75) {antes (verde) y después\\de rotar (naranja)};
+  \end{scope}
+\end{tikzpicture}
+\caption{Mutación polinomial: el gen elegido se desplaza una fracción $\delta$ de su rango; $\delta$ casi siempre es pequeña. Aquí muta el ángulo y la brecha rota.}
+\label{FIG_Mutacion}
+\end{figure}
+
+\lstinputlisting[language=Python, caption={[Mutación polinomial]Mutación polinomial (\texttt{optimizacion/nsga2.py}).}, label={CODE::FuncionMutacion}]{codigo/mutacion.py}
+
+\subsection{Poda}
+La poda es el \textbf{elitismo por frentes} de NSGA-II (Figura~\ref{FIG_Poda}, Listado~\ref{CODE::FuncionPoda}). En cada generación, los $N$ padres $P_t$ y los $N$ hijos $Q_t$ se juntan en $R_t$ ($2N$ planes) y compiten juntos: se ordenan por rango (Ecuación~\ref{EQ_Dominancia}) y, dentro del rango, por distancia de apiñamiento descendente, y sobreviven los $N$ primeros. Así, el frente no dominado nunca se pierde (ningún buen plan desaparece por mala suerte) y, cuando el último frente que entra no cabe completo, se conservan sus planes más aislados, lo que mantiene el frente repartido. Para el reporte se agregó al código el registro de $R_t$ \emph{antes} de la poda (campos \texttt{objetivos\_antes\_poda} y \texttt{violacion\_antes\_poda} del historial), con el que se grafica el mejor, el peor y el promedio de cada objetivo antes de podar.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[cajaa, minimum width=18mm, minimum height=14mm] (P) at (0,0.8) {$P_t$\\\scriptsize $N$ padres};
+  \node[caja, minimum width=18mm, minimum height=14mm] (Q) at (0,-0.8) {$Q_t$\\\scriptsize $N$ hijos};
+  \node[draw, rounded corners, fit=(P)(Q), inner sep=2mm, label=below:{\scriptsize $R_t = P_t \cup Q_t$ ($2N$)}] (R) {};
+  \node[draw, fill=kverdeclaro, minimum width=22mm, minimum height=10mm] (F0) at (4,1.3) {$F_0$};
+  \node[draw, fill=kverdeclaro!70, minimum width=22mm, minimum height=10mm, below=0pt of F0] (F1) {$F_1$};
+  \node[draw, fill=knaranjaclaro, minimum width=22mm, minimum height=10mm, below=0pt of F1] (F2) {$F_2$};
+  \node[draw, fill=kgrisclaro, minimum width=22mm, minimum height=10mm, below=0pt of F2] (F3) {$F_3,\dots$};
+  \draw[flecha] (R.east) -- node[above, font=\scriptsize, align=center]{ordenamiento\\no dominado} (F1.west|-R.east);
+  \draw[very thick, knaranja] ($(F2.west)+(-0.3,-0.15)$) -- ($(F2.east)+(0.3,-0.15)$) node[right, font=\scriptsize, text width=28mm] {límite de $N$: $F_2$ se corta por apiñamiento};
+  \node[draw, fill=kverdeclaro, minimum width=22mm, minimum height=10mm] (S0) at (10.2,1.3) {$F_0$};
+  \node[draw, fill=kverdeclaro!70, minimum width=22mm, minimum height=10mm, below=0pt of S0] (S1) {$F_1$};
+  \node[draw, fill=knaranjaclaro, minimum width=22mm, minimum height=7mm, below=0pt of S1, align=center] (S2) {\scriptsize $F_2$ (mayor $CD$)};
+  \node[above=1mm of S0, font=\scriptsize] {$P_{t+1}$ ($N$)};
+  \node[font=\scriptsize, kgris, text width=22mm, align=center] at (4,-2.9) {se descartan};
+  \draw[flecha] ($(F1.east)+(0,0.4)$) -- ($(S1.west)+(0,0.4)$);
+\end{tikzpicture}
+\caption{Poda por elitismo de frentes: padres e hijos compiten juntos; entran los frentes completos que caben y el último se completa con los planes de mayor distancia de apiñamiento.}
+\label{FIG_Poda}
+\end{figure}
+
+\lstinputlisting[language=Python, caption={[Ciclo de NSGA-II con la poda (elitismo) y el registro antes de la poda]Ciclo de NSGA-II con la poda (elitismo) y el registro antes de la poda (\texttt{optimizacion/nsga2.py}).}, label={CODE::FuncionPoda}]{codigo/poda.py}
+
+\lstinputlisting[language=Python, caption={[Elección de los tres planes representativos del frente]Elección de los tres planes representativos del frente (\texttt{optimizacion/seleccion.py}).}, label={CODE::SeleccionPlanes}]{codigo/seleccion_planes.py}
+\clearpage
+\input{1b_Resultados}

@@ -44,7 +44,7 @@ def test_corrida_completa_escribe_todas_las_salidas(tmp_path):
     tmp_path = tmp_path / "reporte"
     reporte = guardar_reporte(resultado, tmp_path, mensajes.append)
     esperados = datos + [
-        "reporte.html", "mapa.png", "riesgo.png", "evolucion.png",
+        "reporte.html", "mapa.png", "riesgo.png", "evolucion.png", "antes_poda.png",
         "hipervolumen.png", "pareto.png", "comparacion.png", "cajas.png",
     ]  # fmt: skip
     for clave in resultado.elegidos:

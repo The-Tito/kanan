@@ -1,0 +1,19 @@
+\begin{table}[H]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\textwidth}{!}{\begin{tabular}{|l|r|r|r|r|r|r|r|r|r|}
+\hline
+\textbf{Método} & \textbf{Planes} & \textbf{Área media} & \textbf{Desv.} & \textbf{Mediana} & \textbf{P90} & \textbf{Reducción} & \textbf{Valor af.} & \textbf{Costo} & \textbf{Impacto} \\
+ & & (ha) & (ha) & (ha) & (ha) & & (ha pond.) & (pesos) & (ha eq.) \\ \hline
+Sin brechas & 1 & 45.7 & 88.3 & 9.0 & 138.5 & 0.0\,\% & 145.2 & 0 & 0.00 \\
+Brechas al azar & 30 & 39.0 & 74.8 & 8.6 & 115.6 & 14.6\,\% & 126.6 & 133\,867 & 0.99 \\
+Alrededor de poblados & 1 & 41.1 & 81.1 & 8.5 & 128.1 & 10.1\,\% & 124.9 & 119\,642 & 1.04 \\
+Búsqueda aleatoria & 1 & 36.4 & 77.4 & 8.0 & 97.5 & 20.3\,\% & 132.1 & 210\,678 & 2.20 \\
+\textbf{Kanan $\cdot$ menor área quemada} & 1 & 39.1 & 76.4 & 7.0 & 123.4 & 14.3\,\% & 115.5 & 74\,014 & 0.31 \\
+\textbf{Kanan $\cdot$ menor costo e impacto} & 1 & 45.6 & 88.0 & 9.0 & 138.5 & 0.1\,\% & 145.0 & 2\,855 & 0.01 \\
+\textbf{Kanan $\cdot$ más equilibrado} & 1 & 44.9 & 86.6 & 9.0 & 138.5 & 1.7\,\% & 142.9 & 15\,639 & 0.06 \\
+\hline
+\end{tabular}}
+\caption{Escenario 3: comparación en 500 escenarios de prueba que el algoritmo nunca vio, todos los métodos con el mismo presupuesto (archivo \texttt{comparacion.csv}). La reducción es respecto a ``Sin brechas''.}
+\label{TBL_e3_comparacion}
+\end{table}
