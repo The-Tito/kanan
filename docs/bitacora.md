@@ -279,3 +279,22 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
 - El reporte queda incompleto: el reencuadre a todo Chiapas está a medias y `Reporte.pdf` es
   anterior a esos cambios (ver `PENDIENTES.md` en la misma carpeta).
 - La rama se integró a `develop` sin conflictos.
+
+## 2026-12-04 · Cierre del reporte de FIA
+
+- El reporte presenta el alcance estatal de Kanan y documenta la validación en tres escenarios.
+  Los resúmenes, en español e inglés, incluyen los resultados del mapa sintético, Tres Picos
+  y la Frailesca, incluido el sobreajuste en esta última.
+- Se renovaron las capturas con la interfaz operativa. Para la vista de INEGI se usó Tres Picos.
+  Para las vistas de la corrida y los resultados se ejecutó el escenario sintético con el
+  preajuste «Completa». La app mostró 855 ha frente a 1 318 ha sin brechas, redondeadas.
+- Se actualizaron los anexos con la última ejecución de pytest (169 casos aprobados y 1 omitido)
+  y Ruff. Se identificó en la bitácora el origen de la prueba histórica con 30 incendios de
+  entrenamiento. La comparación de las nueve zonas queda como ampliación opcional.
+- El PDF final se compiló con Tectonic y se revisaron sus 70 páginas. Se resolvieron las citas
+  y las referencias cruzadas. Se ajustaron los saltos antes de Implementación y Resultados
+  para evitar páginas con apenas unas líneas.
+- En la revisión para entrega se retiraron tres imágenes de ejemplo sin uso, se ajustaron dos
+  tablas y los enlaces de la bibliografía, y se añadió el acceso al PDF desde el README. Se
+  volvieron a revisar las 70 páginas y el registro de compilación, sin desbordamientos ni
+  referencias sin resolver.

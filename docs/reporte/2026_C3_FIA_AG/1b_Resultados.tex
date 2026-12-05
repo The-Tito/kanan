@@ -1,6 +1,6 @@
 \section{Resultados}
 \label{SEC_Resultados}
-A continuación, se presentan los resultados obtenidos del sistema \emph{Kanan}. El sistema se ejecutó con tres escenarios diferentes, los tres disponibles en la aplicación, con el fin de evaluar su rendimiento:
+Se eligieron tres escenarios para comparar el comportamiento de \emph{Kanan} en condiciones distintas. El mapa sintético permite repetir la corrida a partir de una semilla. Tres Picos incorpora el relieve y la vegetación de una zona forestal real, y la Frailesca permite observar cómo generaliza el algoritmo en un paisaje agrícola donde los incendios suelen ser pequeños. La aplicación ofrece nueve zonas reales de ejemplo, entre ellas Tres Picos y la Frailesca. Las cifras de este apartado corresponden a las tres corridas descritas aquí.
 \begin{enumerate}
   \item \textbf{Escenario 1}: mapa \emph{sintético} con los rasgos de La Sepultura (fuente ``Sintético'' de la aplicación).
   \item \textbf{Escenario 2}: zona real de La Sepultura con datos de INEGI y CONANP, la zona de ejemplo ``La Sepultura (zona núcleo Tres Picos)'' de la aplicación (centro en $-93.71$, $16.29$).
@@ -11,7 +11,7 @@ Los tres se corrieron con el preajuste ``Completa'' de la aplicación ($N = 100$
 Para cada escenario se documenta:
 \begin{enumerate}
     \item \textbf{Escenario}: el mapa del área de estudio (vegetación, relieve, agua, poblados, caminos, infraestructura y zona núcleo) y sus cifras principales.
-    \item \textbf{Configuración del Algoritmo}: los parámetros con que se corrió. En la aplicación se eligen en los pasos ``Zona'' y ``Configurar'' (Figuras~\ref{FIG_AppZona} a~\ref{FIG_AppConfigurar}).
+    \item \textbf{Configuración del Algoritmo}: los parámetros con que se corrió. En la aplicación se eligen en los pasos ``Zona'' y ``Parámetros'' (Figuras~\ref{FIG_AppZona} a~\ref{FIG_AppConfigurar}).
     \item \textbf{Salidas}
     \begin{itemize}
         \item \textbf{Gráfica de evolución de las variables de optimización}: una gráfica por objetivo con el valor del mejor individuo y el promedio de la población (ya podada) en cada generación.
@@ -20,10 +20,10 @@ Para cada escenario se documenta:
     \end{itemize}
 \end{enumerate}
 
-Los métodos de referencia, todos con el mismo presupuesto, son: \emph{sin brechas} (el peor caso), \emph{brechas al azar} (30 planes al azar escalados para gastar todo el presupuesto; si el AG no los supera, no está aprendiendo nada), \emph{alrededor de poblados} (una práctica intuitiva: las $K$ brechas se reparten entre los poblados del lado de donde viene el viento) y \emph{búsqueda aleatoria} con el mismo número de evaluaciones que el AG (\num{20100} planes), que separa el mérito del algoritmo del simple esfuerzo de cómputo.
+Los métodos de referencia, todos con el mismo presupuesto, son: \emph{sin brechas} (el peor caso), \emph{brechas al azar} (30 planes al azar ajustados para usar el presupuesto disponible), \emph{alrededor de poblados} (una práctica intuitiva: las $K$ brechas se reparten entre los poblados del lado de donde viene el viento) y \emph{búsqueda aleatoria} con el mismo número de evaluaciones que el AG (\num{20100} planes), que separa el mérito del algoritmo del simple esfuerzo de cómputo.
 
 \subsection{La aplicación}
-Las Figuras~\ref{FIG_AppZona} a~\ref{FIG_AppEvolucion} muestran la aplicación con el Escenario~1: el paso ``Zona'' con las dos fuentes de mapa, el paso ``Configurar'' con el preajuste ``Completa'', la pantalla de resultado y la exploración de planes y de la evolución. Las cifras que muestra la aplicación son las mismas de las tablas del Escenario~1, porque la corrida es determinista.
+Las Figuras~\ref{FIG_AppZona} a~\ref{FIG_AppEvolucion} recorren los pasos ``Zona'', ``Parámetros'', ``Planes'' y ``Análisis''. La selección geográfica muestra Tres Picos (Escenario~2). Las pantallas de ejecución, planes y análisis corresponden al mapa sintético (Escenario~1) con el preajuste ``Completa''.
 
 \input{resultados/app}
 
@@ -101,7 +101,7 @@ El mapa sintético (Figura~\ref{FIG_e1_mapa}) tiene $80\times 80$ celdas de 100 
 \label{FIG_e1_incendio}
 \end{figure}
 
-La Tabla~\ref{TBL_e1_comparacion} y la Figura~\ref{FIG_e1_comparacion} son el resultado contundente del escenario: con el mismo presupuesto, en 500 incendios que el algoritmo nunca vio, el plan de menor área de Kanan deja arder en promedio \num{855.3} ha, un 35.1\,\% menos que sin brechas (\num{1317.7} ha), contra 7.7\,\% de las brechas al azar, 17.4\,\% de las brechas alrededor de los poblados y 19.7\,\% de la búsqueda aleatoria con las mismas evaluaciones. También tiene el menor valor afectado, la menor mediana y el menor percentil 90. El plan de menor costo e impacto logra con \num{53823} pesos (15\,\% del presupuesto) una reducción de 7.1\,\%, casi la misma que las brechas al azar con todo el presupuesto (7.7\,\%). La Tabla~\ref{TBL_e1_planes} muestra que en entrenamiento el mejor plan obtuvo 765.6 ha y en prueba 855.3 ha: la diferencia mide cuánto se ajustó el algoritmo a los incendios que vio.
+La Tabla~\ref{TBL_e1_comparacion} y la Figura~\ref{FIG_e1_comparacion} resumen la comparación del escenario. Con el mismo presupuesto, en 500 incendios que el algoritmo nunca vio, el plan de menor área de Kanan deja arder en promedio \num{855.3} ha, un 35.1\,\% menos que sin brechas (\num{1317.7} ha), contra 7.7\,\% de las brechas al azar, 17.4\,\% de las brechas alrededor de los poblados y 19.7\,\% de la búsqueda aleatoria con las mismas evaluaciones. También tiene el menor valor afectado, la menor mediana y el menor percentil 90. El plan de menor costo e impacto logra con \num{53823} pesos (15\,\% del presupuesto) una reducción de 7.1\,\%, casi la misma que las brechas al azar con todo el presupuesto (7.7\,\%). La Tabla~\ref{TBL_e1_planes} muestra que en entrenamiento el mejor plan obtuvo 765.6 ha y en prueba 855.3 ha: la diferencia mide cuánto se ajustó el algoritmo a los incendios que vio.
 
 \input{resultados/e1_comparacion}
 

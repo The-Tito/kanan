@@ -54,7 +54,7 @@ class Evaluador:
         return np.maximum(0.0, costos - presupuesto * (1 + 1e-9)) / presupuesto
 
     def aptitud(self, escenarios: Escenarios):
-        """Función ``población → (objetivos, violación)`` sobre escenarios fijos."""
+        """Devuelve objetivos y violación de la población para escenarios fijos."""
 
         def evaluar(poblacion: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
             medicion = self.medir(poblacion, escenarios)

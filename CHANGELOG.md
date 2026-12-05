@@ -41,7 +41,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   generación) en el reporte HTML y en la pestaña «Evolución»; `historial.npz` guarda esa
   población en `objetivos_antes_poda` y `violacion_antes_poda`.
 - Reporte en LaTeX de Fundamentos de IA sobre el algoritmo genético, en
-  `docs/reporte/2026_C3_FIA_AG/`. Lo que le falta está en su `PENDIENTES.md`.
+  `docs/reporte/2026_C3_FIA_AG/`, con alcance estatal, los tres escenarios de validación
+  y capturas de la interfaz operativa.
 - Ficha de brechas del plan elegido: inicio y fin (km y, con INEGI, latitud y longitud), rumbo,
   longitud, celdas y costo de cada brecha, descargable en CSV (`TrazadorBrechas.por_brecha`).
 - Revisión antes de ejecutar: alcance del presupuesto con el costo medio de desmonte de la

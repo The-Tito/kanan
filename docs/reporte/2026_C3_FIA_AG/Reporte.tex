@@ -23,8 +23,15 @@
 \usepackage{siunitx}
 \sisetup{group-separator={\,}, group-minimum-digits=4, output-decimal-marker={.},
          mode=match, reset-text-family=false, reset-text-series=false, reset-text-shape=false}
+\usepackage{xurl}
 \usepackage{hyperref}
-\hypersetup{colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue!50!black}
+\hypersetup{
+  colorlinks=true, linkcolor=black, citecolor=black, urlcolor=blue!50!black,
+  pdftitle={Kanan: ubicación de brechas cortafuego en zonas forestales de Chiapas},
+  pdfauthor={Luis Antonio Selvas de León y Luis Ángel Pérez Aguilera},
+  pdfsubject={Fundamentos de Inteligencia Artificial. Optimización multiobjetivo con NSGA-II},
+  pdflang={es-MX},
+}
 
 \author{Luis Antonio Selvas de León \\[0.2cm] Luis Ángel Pérez Aguilera}
 \ingenieria{Ingeniería en Software}
@@ -59,7 +66,9 @@
 }
 
 \begin{document}
+\hypersetup{pageanchor=false}
 \maketitle
+\hypersetup{pageanchor=true}
 \definecolor{codegreen}{rgb}{0,0.6,0}
 \definecolor{codegray}{rgb}{0.5,0.5,0.5}
 \definecolor{codepurple}{rgb}{0.58,0,0.82}
@@ -107,5 +116,5 @@
 \input{3_Anexos}\clearpage
 
 \bibliographystyle{plain}
-\bibliography{referencias}
+{\small\bibliography{referencias}}
 \end{document}

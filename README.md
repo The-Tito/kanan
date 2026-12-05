@@ -1,16 +1,18 @@
 # Kanan
 
-Kanan decide dónde construir brechas cortafuego en una zona forestal con un presupuesto
-limitado. Usa un algoritmo genético multiobjetivo (NSGA-II) que califica cada plan simulando
-cientos de incendios con un autómata celular. El caso de estudio es la Reserva de la Biosfera
-La Sepultura, Chiapas.
+Kanan evalúa dónde construir brechas cortafuego con un presupuesto limitado en zonas de
+Chiapas. Usa un algoritmo genético multiobjetivo (NSGA-II) que califica cada plan simulando
+cientos de incendios con un autómata celular. La aplicación trabaja con un mapa sintético
+o con zonas de estudio de 8 × 8 km construidas a partir de datos públicos.
 
-*Kanan* significa "cuidar, proteger, vigilar" en tseltal.
+*Kanan* significa «cuidar, proteger, vigilar» en tseltal.
 
-> Prototipo de apoyo a la decisión sobre un **mapa sintético**. El modelo de fuego es una
-> simplificación: los resultados no son una recomendación operativa.
+El [reporte de Fundamentos de Inteligencia Artificial](docs/reporte/2026_C3_FIA_AG/Reporte.pdf)
+presenta la metodología, las capturas de la aplicación y la validación en tres escenarios:
+el mapa sintético inspirado en La Sepultura, Tres Picos y la Frailesca.
 
-El planteamiento completo está en [`docs/brief.md`](docs/brief.md).
+Kanan es un prototipo de apoyo a la decisión. La propagación se estima con un autómata
+celular sin calibración de campo. Consulta el [planteamiento del proyecto](docs/brief.md).
 
 ## Resultado de la corrida por omisión
 

@@ -1,50 +1,49 @@
-% Capturas de la aplicación (kanan app), tomadas con el navegador en modo sin ventana
-% durante una corrida del Escenario 1 con el preajuste ``Completa''.
+% Capturas de la aplicación operativa con los escenarios 1 y 2.
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.9\textwidth]{app/app_zona.jpg}
-\caption{Paso 1 de la aplicación (``Zona'') con la fuente ``Sintético'': el mapa del Escenario~1 con su semilla.}
+\caption{Paso 1 (``Zona''). El mapa sintético del Escenario~1 se genera a partir de la semilla 7.}
 \label{FIG_AppZona}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.9\textwidth]{app/app_zona_inegi.jpg}
-\caption{Paso 1 con la fuente ``INEGI (Chiapas)'': el punto rojo marca la zona elegida (aquí Tres Picos, la del Escenario~2), los círculos azules son las zonas de ejemplo y el contorno verde es el límite de Chiapas.}
+\caption{Selección de Tres Picos (Escenario~2) con la fuente ``INEGI (Chiapas)''. El rectángulo rojo delimita el área de estudio, los círculos azules indican las zonas de ejemplo y el contorno verde marca Chiapas.}
 \label{FIG_AppZonaInegi}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.9\textwidth]{app/app_configurar.jpg}
-\caption{Paso 2 (``Configurar''): presupuesto, número y longitud de las brechas, rango de viento, duración del incendio y tamaño de la corrida (preajuste ``Completa''). Los parámetros del algoritmo genético están en la sección plegada ``Avanzado''.}
+\caption{Paso 2 (``Parámetros''). El preajuste ``Completa'' usa 300 incendios de entrenamiento y 500 de prueba. La rosa indica la dirección hacia la que sopla el viento.}
 \label{FIG_AppConfigurar}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.9\textwidth]{app/app_ejecutando.jpg}
-\caption{La aplicación mientras corre la optimización.}
+\caption{Avance de la corrida completa del Escenario~1.}
 \label{FIG_AppEjecutando}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{app/app_resultado.jpg}
-\caption{Paso 3 (``Resultado'') del Escenario~1: los tres planes elegidos, el área quemada por método en los 500 incendios de prueba y el plan de más protección en el mapa.}
+\caption{Paso 3 (``Planes''). El plan de más protección reduce de \num{1318} a 855 ha el área media quemada, con cifras redondeadas y medidas en 500 incendios de prueba del Escenario~1.}
 \label{FIG_AppResultado}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{app/app_explorar.jpg}
-\caption{Paso 4 (``Explorar''), pestaña ``Planes'': el frente de Pareto (cada punto es un plan; se puede cambiar qué objetivos van en cada eje), el plan seleccionado en el mapa y sus cuatro objetivos.}
+\caption{Paso 4 (``Análisis''), vista ``Frente de Pareto''. Cada punto es un plan. Los selectores cambian los objetivos de los ejes y el mapa muestra el plan seleccionado.}
 \label{FIG_AppExplorar}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth,height=0.78\textheight,keepaspectratio]{app/app_evolucion.jpg}
-\caption{Paso 4, pestaña ``Evolución'': la evolución de los objetivos y el registro de padres e hijos antes de la poda, que se agregó a la aplicación para este reporte.}
+\includegraphics[width=\textwidth,height=0.88\textheight,keepaspectratio]{app/app_evolucion.jpg}
+\caption{Vista ``Evolución'' de ``Análisis''. Las gráficas muestran el desempeño sobre los incendios de entrenamiento a lo largo de las generaciones.}
 \label{FIG_AppEvolucion}
 \end{figure}

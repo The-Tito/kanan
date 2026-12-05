@@ -8,7 +8,7 @@ Todas las entradas del sistema se fijan en un archivo YAML; las claves que falta
 Kanan requiere Python 3.11 o posterior. Se instala como paquete y ofrece dos formas de uso:
 \begin{flushleft}
 \begin{itemize}
-  \item \textbf{Aplicación interactiva} (\texttt{kanan app}): abre en el navegador un flujo de cuatro pasos (Zona, Configurar, Resultado y Explorar), más un historial para comparar corridas. Es la forma principal de uso y la que se muestra en las Figuras~\ref{FIG_AppZona} a~\ref{FIG_AppEvolucion}.
+  \item \textbf{Aplicación interactiva} (\texttt{kanan app}): abre en el navegador un flujo de cuatro pasos (Zona, Parámetros, Planes y Análisis), más un historial para comparar corridas. Es la forma principal de uso y la que se muestra en las Figuras~\ref{FIG_AppZona} a~\ref{FIG_AppEvolucion}.
   \item \textbf{Línea de comandos}: \texttt{kanan ejecutar -{}-salida <carpeta>} hace la corrida completa y guarda \texttt{comparacion.csv}, \texttt{planes\_brechas.csv}, \texttt{frente\_pareto.csv}, \texttt{resumen.json}, \texttt{historial.npz} y \texttt{config\_usada.yaml}; con \texttt{-{}-reporte} genera además todas las figuras, las animaciones y un reporte HTML. \texttt{kanan mapa} solo dibuja el área de estudio.
 \end{itemize}
 \end{flushleft}
@@ -23,30 +23,38 @@ python -m venv .venv
 La estructura del código sigue capas independientes: \texttt{config.py} (entradas), \texttt{dominio/} (base de conocimiento: catálogos, mapas y plan de brechas), \texttt{simulacion/} (autómata y escenarios), \texttt{optimizacion/} (aptitud, NSGA-II, hipervolumen y selección de planes), \texttt{validacion/} (métodos de referencia y comparación), \texttt{salidas/} (figuras, tablas y reporte), \texttt{aplicacion/} (caso de uso que orquesta una corrida) e \texttt{interfaz/} (aplicación en Streamlit). El módulo de NSGA-II no sabe nada de incendios: recibe una función de evaluación, los límites de los genes y una función de reparación.
 
 \section{Pruebas automatizadas}
-El repositorio tiene 142 pruebas automatizadas con \texttt{pytest} en 18 archivos. Al cerrar este reporte se ejecutaron todas: 141 pasaron y 1 se omitió (la que descarga una zona real de INEGI por internet; solo corre si se define la variable de entorno \texttt{KANAN\_PRUEBAS\_RED}). El analizador de estilo \texttt{ruff} no reportó problemas. Entre ellas están las \emph{pruebas de cordura} del simulador (con viento el fuego se alarga en esa dirección; en pendiente sube más rápido; una brecha continua lo detiene), la convergencia de NSGA-II al frente conocido del problema de prueba ZDT1~\cite{Zitzler2000}, la reproducibilidad de una corrida con la misma semilla y las pruebas del registro antes de la poda que se agregaron para este reporte.
+El repositorio tiene 170 casos de prueba de \texttt{pytest} en 19 archivos. En la verificación de esta entrega pasaron 169. Se omitió el caso que consulta INEGI en vivo, habilitado por la variable \texttt{KANAN\_PRUEBAS\_RED}. El analizador de estilo \texttt{ruff} no reportó problemas. Entre ellas están las \emph{pruebas de cordura} del simulador (con viento el fuego se alarga en esa dirección; en pendiente sube más rápido; una brecha continua lo detiene), la convergencia de NSGA-II al frente conocido del problema de prueba ZDT1~\cite{Zitzler2000}, la reproducibilidad de una corrida con la misma semilla y las pruebas del registro antes de la poda que se agregaron para este reporte.
 
 \begin{table}[H]
 \centering\small
 \begin{tabularx}{\textwidth}{|l|r|X|}
 \hline
-\textbf{Archivo} & \textbf{Funciones} & \textbf{Qué prueba} \\
+\textbf{Archivo} & \textbf{Casos} & \textbf{Qué prueba} \\
 \hline
-\texttt{test\_automata.py} & 8 & Pruebas de cordura del simulador del fuego \\
-\texttt{test\_plan.py} & 7 & Trazado, costo, impacto y reparación por presupuesto \\
-\texttt{test\_aptitud.py} & 4 & Los cuatro objetivos y la violación \\
-\texttt{test\_nsga2.py} & 11 & Dominancia, apiñamiento, cruza, ZDT1, registro antes de la poda \\
+\texttt{test\_automata.py} & 9 & Simulación del fuego \\
+\texttt{test\_plan.py} & 8 & Trazado, costo, impacto y reparación \\
+\texttt{test\_aptitud.py} & 4 & Objetivos y violación de restricciones \\
+\texttt{test\_nsga2.py} & 11 & Dominancia, operadores, ZDT1 y registro antes de la poda \\
 \texttt{test\_validacion.py} & 5 & Métodos de referencia y comparación \\
-\texttt{test\_corrida.py} & 3 & Corrida completa, salidas y reproducibilidad \\
-\texttt{test\_mapa\_sintetico.py} & 5 & Generador del mapa sintético \\
-\texttt{test\_mapa\_inegi.py} & 20 & Mapa de INEGI (sin red, con respuestas guardadas) \\
-\texttt{test\_fuentes.py} & 6 & Despacho entre fuentes de mapa \\
-\texttt{test\_concurrencia.py} & 1 & Simulación en paralelo desde varios hilos \\
+\texttt{test\_corrida.py} & 3 & Integración, salidas y reproducibilidad \\
+\texttt{test\_mapa\_sintetico.py} & 5 & Generador de mapas sintéticos \\
+\texttt{test\_mapa\_inegi.py} & 35 & Capas, descargas, caché y consulta en vivo \\
+\texttt{test\_fuentes.py} & 6 & Selección de fuentes de mapa \\
+\texttt{test\_concurrencia.py} & 1 & Simulación desde varios hilos \\
 \texttt{test\_salidas.py} & 3 & Figuras, tablas y reporte HTML \\
-\texttt{test\_app.py}, \texttt{test\_estado.py} & 10, 7 & Flujo de la aplicación y su configuración \\
-Otros (5 archivos) & 32 & Tema, selector de zona, mapas suaves, configuración, video \\
+\texttt{test\_app.py} & 13 & Flujo de la aplicación \\
+\texttt{test\_estado.py} & 7 & Estado de la aplicación y configuración \\
+\texttt{test\_lectura.py} & 16 & Viento, ficha de brechas y presupuesto \\
+\texttt{test\_tema.py} & 23 & Presentación y estilos de la interfaz \\
+\texttt{test\_selector\_zona.py} & 9 & Selección geográfica en el mapa \\
+\texttt{test\_mapas\_suaves.py} & 5 & Representación visual del terreno \\
+\texttt{test\_config.py} & 4 & Lectura y validación de la configuración \\
+\texttt{test\_video\_motor.py} & 3 & Narración, tiempos y escenas \\
+\hline
+\textbf{Total} & \textbf{170} & \textbf{169 aprobados y 1 omitido} \\
 \hline
 \end{tabularx}
-\caption{Pruebas automatizadas por archivo (número de funciones \texttt{test\_}; algunas se ejecutan con varios parámetros, por eso suman 142 casos).}
+\caption{Casos de prueba recopilados por \texttt{pytest}, incluidos los casos parametrizados.}
 \label{TBL_Pruebas}
 \end{table}
 

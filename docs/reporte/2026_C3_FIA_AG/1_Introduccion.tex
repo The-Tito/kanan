@@ -2,7 +2,7 @@
 \section{Introducción}
 El proyecto \emph{``Ubicación de brechas cortafuego en zonas forestales de Chiapas con un algoritmo genético multiobjetivo (NSGA-II)''} o \emph{Kanan} fue desarrollado como requisito para evidenciar las competencias adquiridas sobre los Algoritmos Genéticos en el marco de la asignatura Fundamentos de Inteligencia Artificial de Ingeniería en Software de la Universidad Politécnica de Chiapas.
 
-\emph{Kanan} resuelve una problemática real a través del enfoque de algoritmos evolutivos: decide dónde construir brechas cortafuego en una zona forestal con un presupuesto limitado. Cada solución candidata es un plan de ocho brechas, y el algoritmo genético multiobjetivo NSGA-II~\cite{Deb2002} califica cada plan simulando cientos de incendios con un autómata celular~\cite{Alexandridis2008}. El área de estudio puede ser cualquier rectángulo de $8\times 8$ km dentro de Chiapas, armado con datos públicos de INEGI y CONANP, o un mapa sintético. El proyecto empezó con la Reserva de la Biosfera La Sepultura, el área protegida más afectada por incendios en 2025, y después se extendió a todo el estado: la aplicación trae nueve zonas de ejemplo (de la Sierra Madre y la Costa a los Altos, la Selva Lacandona, el Soconusco y el Norte) y permite elegir cualquier otra con un clic en el mapa.
+\emph{Kanan} resuelve una problemática real a través del enfoque de algoritmos evolutivos: decide dónde construir brechas cortafuego en una zona forestal con un presupuesto limitado. Cada solución candidata es un plan de ocho brechas, y el algoritmo genético multiobjetivo NSGA-II~\cite{Deb2002} califica cada plan simulando cientos de incendios con un autómata celular~\cite{Alexandridis2008}. El área de estudio puede ser un rectángulo de $8\times 8$ km centrado en Chiapas, construido con datos públicos de INEGI y CONANP, o un mapa sintético. El proyecto empezó con la Reserva de la Biosfera La Sepultura, el área protegida más afectada por incendios en 2025, y después se extendió a todo el estado: la aplicación trae nueve zonas de ejemplo (de la Sierra Madre y la Costa a los Altos, la Selva Lacandona, el Soconusco y el Norte) y permite elegir cualquier otra con un clic en el mapa.
 
 \emph{Kanan} significa ``cuidar, proteger, vigilar'' en tseltal, lengua maya de Chiapas~\cite{PolianKanan}. El sistema se entrega como un paquete de Python con una aplicación interactiva (Streamlit) y una interfaz de línea de comandos; todas las cifras de este reporte se obtuvieron ejecutando ese código (versión 0.2.1) en el equipo de los autores.
 
@@ -40,7 +40,7 @@ Una de las medidas de prevención física más usadas es la \emph{brecha cortafu
 
 \subsection{Problemática}
 \label{PAR_Problemática}
-Ubicar las brechas sin simular el fuego deja huecos o desperdicia presupuesto. El problema es difícil por cuatro razones: no se sabe dónde iniciará el próximo incendio ni hacia dónde soplará el viento; cada brecha tiene miles de posiciones, orientaciones y longitudes posibles; la calidad de un plan solo se conoce simulando muchos incendios; y abrir brechas cuesta y desmonta vegetación valiosa, así que más brechas no siempre es mejor. La ubicación de cortafuegos se considera un problema abierto en la investigación de operaciones forestal y se ha abordado con metaheurísticas sobre simulaciones~\cite{PalaciosMeneses2023}.
+El relieve, la vegetación y los bienes expuestos varían entre las zonas de Chiapas. Una ubicación que funciona en una ladera de la Sierra Madre puede rendir distinto en un paisaje agrícola como la Frailesca. Por eso el trazado de las brechas se evalúa con las capas de cada zona y con una distribución de incendios simulados. El problema es difícil por cuatro razones: no se sabe dónde iniciará el próximo incendio ni hacia dónde soplará el viento; cada brecha tiene miles de posiciones, orientaciones y longitudes posibles; la calidad de un plan solo se conoce simulando muchos incendios; y abrir brechas cuesta y desmonta vegetación valiosa, así que más brechas no siempre es mejor. La ubicación de cortafuegos se considera un problema abierto en la investigación de operaciones forestal y se ha abordado con metaheurísticas sobre simulaciones~\cite{PalaciosMeneses2023}.
 
 Las mejores configuraciones se miden con cuatro cantidades que están en conflicto (Figura~\ref{FIG_PROBLEMATICA}): el \textbf{área quemada} y el \textbf{valor afectado} (superficie quemada de poblados, infraestructura, zona núcleo y cultivos) bajan cuando se construyen más y mejores brechas, mientras que el \textbf{costo} y el \textbf{impacto ecológico} del desmonte suben. No existe un plan que sea el mejor en las cuatro a la vez; por eso el resultado no es una sola solución sino un conjunto de compromisos (frente de Pareto).
 
@@ -149,7 +149,7 @@ Se identifican $n = 4$ variables de decisión por brecha; con $K = 8$ brechas el
 \begin{table}[H]
     \centering
     \small
-    \begin{tabularx}{\textwidth}{|c|p{2.6cm}|X|X|}
+    \begin{tabularx}{\textwidth}{|c|>{\raggedright\arraybackslash}p{2.6cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
         \hline
         \textbf{Id.} & \textbf{Variable de Decisión} & \textbf{Descripción} & \textbf{Efecto}\\
         \hline
@@ -222,7 +222,7 @@ Con base en las variables de decisión mencionadas en el apartado~\ref{PAR_Varia
 \begin{table}[H]
     \centering
     \small
-    \begin{tabularx}{\textwidth}{|c|p{2.6cm}|X|X|}
+    \begin{tabularx}{\textwidth}{|c|>{\raggedright\arraybackslash}p{2.6cm}|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|}
         \hline
         \textbf{Id.} & \textbf{Variable a Optimizar} & \textbf{Descripción} & \textbf{Variables de decisión involucradas}\\
         \hline
@@ -404,12 +404,12 @@ x_i \succ_n x_j \iff r(x_i) < r(x_j) \;\vee\; \big(r(x_i) = r(x_j) \wedge CD(x_i
 \end{equation}
 Es decir, es mejor el individuo de menor rango y, a igual rango, el que está en una zona menos poblada del frente.
 
-\paragraph{Por qué no se usa una aptitud escalar.} La plantilla del curso propone combinar los objetivos en una fórmula, por ejemplo $\frac{1}{1+C}\times Q$. En este problema se decidió no hacerlo por cuatro razones:
+\paragraph{Por qué no se usa una aptitud escalar.} Una forma de obtener una aptitud escalar es multiplicar la calidad del plan $Q$ por un factor de costo, como en $\frac{1}{1+C}\times Q$. En este problema se decidió no hacerlo por cuatro razones:
 \begin{enumerate}
   \item \textbf{Las unidades no se pueden comparar.} $A$ y $V$ se miden en hectáreas, $C$ en pesos e $I$ en hectáreas equivalentes de vegetación valiosa. Cualquier suma ponderada requiere decidir de antemano cuántos pesos vale una hectárea quemada de zona núcleo, y esa decisión le corresponde a quien administra la reserva, no al algoritmo.
-  \item \textbf{Los pesos fijarían una sola respuesta.} Con una función escalar el AG entrega un único plan, el óptimo para esos pesos; con NSGA-II se obtiene en una sola corrida todo el frente de compromisos (desde el plan que más protege hasta el más barato que todavía reduce el área quemada) y quien decide elige con la información completa.
+  \item \textbf{Los pesos fijarían una sola respuesta.} Con una función escalar el AG entrega un único plan, el óptimo para esos pesos; NSGA-II aproxima en una sola corrida un conjunto de compromisos (desde el plan que más protege hasta el más barato que todavía reduce el área quemada) y quien decide elige con la información completa.
   \item \textbf{Las sumas ponderadas no alcanzan todo el frente.} Una combinación lineal de objetivos solo puede encontrar los puntos de la parte convexa del frente de Pareto; los compromisos en zonas no convexas quedan fuera para cualquier elección de pesos~\cite{Deb2001}.
-  \item \textbf{La fórmula de la plantilla tiene un problema de escala.} Con costos del orden de $10^5$ pesos, $\frac{1}{1+C}$ es prácticamente cero para cualquier plan que construya algo, y el algoritmo preferiría no construir ninguna brecha.
+  \item \textbf{La escala del costo afecta el orden.} En $Q/(1+C)$, medir $C$ en pesos o miles de pesos cambia la penalización relativa y puede cambiar la clasificación de los planes. La dominancia de Pareto conserva el orden de cada objetivo al cambiar sus unidades.
 \end{enumerate}
 La restricción de presupuesto tampoco se maneja con una penalización arbitraria: la reparación la cumple casi siempre y la dominancia con restricciones (Ecuación~\ref{EQ_Dominancia}) ordena a los pocos planes que no caben.
 
@@ -420,9 +420,8 @@ HV \approx \frac{1}{M}\,\#\{\,q : \exists\,x \in \text{frente con } \tilde f(x) 
 \end{equation}
 
 \paragraph{Elección de los tres planes que se presentan.} Del frente final se eligen tres planes representativos, con los objetivos normalizados a $[0,1]$ dentro del frente: \emph{menor área quemada} ($\arg\min A$); \emph{menor costo e impacto} ($\arg\min \tilde C + \tilde I$ entre los planes que logran al menos la cuarta parte de la mejor reducción de área, porque sin ese piso el elegido sería siempre ``no construir nada''); y \emph{más equilibrado} (el más cercano al punto ideal, $\arg\min \lVert \tilde F \rVert_2$, distinto de los anteriores y nunca más barato que el de menor costo).
-\clearpage
 \section{Implementación}
-Kanan está escrito en Python 3 con NumPy y Numba (las funciones más costosas se compilan y se paralelizan), Matplotlib para las figuras y Streamlit para la aplicación. NSGA-II es una implementación propia, sin bibliotecas de algoritmos genéticos. Los listados de esta sección son copias literales del código fuente (\texttt{src/kanan/}); la carpeta \texttt{codigo/} del reporte contiene los fragmentos.
+Kanan está escrito en Python 3 con NumPy y Numba (las funciones más costosas se compilan y se paralelizan), Matplotlib para las figuras y Streamlit para la aplicación. NSGA-II es una implementación propia, sin bibliotecas de algoritmos genéticos. Los listados reproducen fragmentos del código fuente (\texttt{src/kanan/}) con ajustes de presentación en algunos comentarios. La carpeta \texttt{codigo/} del reporte contiene estos fragmentos.
 
 \subsection{Función de Aptitud}
 En el listado~\ref{CODE::FuncionAptitud} se muestra la implementación de la función de aptitud (Ecuaciones~\ref{EQ_Area} a~\ref{EQ_Violacion}): la clase \texttt{Evaluador} traza las brechas de toda la población, simula cada plan en todos los escenarios y devuelve la matriz de objetivos y la violación de presupuesto. El costo y el impacto se calculan al trazar las brechas (Listado~\ref{CODE::Trazar}) y el área y el valor afectado al simular el fuego (Listados~\ref{CODE::Propagar} y~\ref{CODE::Factores}). El ordenamiento por rango y apiñamiento (Ecuaciones~\ref{EQ_Dominancia} y~\ref{EQ_Apinamiento}), que convierte esos vectores en la aptitud que usa el algoritmo, está en los Listados~\ref{CODE::Dominancia} y~\ref{CODE::Apinamiento}.
@@ -599,5 +598,4 @@ La poda es el \textbf{elitismo por frentes} de NSGA-II (Figura~\ref{FIG_Poda}, L
 \lstinputlisting[language=Python, caption={[Ciclo de NSGA-II con la poda (elitismo) y el registro antes de la poda]Ciclo de NSGA-II con la poda (elitismo) y el registro antes de la poda (\texttt{optimizacion/nsga2.py}).}, label={CODE::FuncionPoda}]{codigo/poda.py}
 
 \lstinputlisting[language=Python, caption={[Elección de los tres planes representativos del frente]Elección de los tres planes representativos del frente (\texttt{optimizacion/seleccion.py}).}, label={CODE::SeleccionPlanes}]{codigo/seleccion_planes.py}
-\clearpage
 \input{1b_Resultados}
