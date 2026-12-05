@@ -270,3 +270,12 @@ Registro cronológico de lo realizado. Una entrada por fase integrada a `develop
   trae certificados raíz. Las consultas usan ahora los de `certifi` y un certificado inválido ya
   no se reintenta.
 
+## 2026-12-04 · Reporte de FIA (`feature/reporte-fia`)
+
+- NSGA-II registra en cada generación a padres e hijos juntos antes de la poda, con su figura en
+  el reporte HTML y en la app. La selección y la poda no cambian.
+- Fuentes del reporte en LaTeX y su PDF en `docs/reporte/2026_C3_FIA_AG/`; `ruff` omite esa
+  carpeta porque los fragmentos citados no son módulos.
+- El reporte queda incompleto: el reencuadre a todo Chiapas está a medias y `Reporte.pdf` es
+  anterior a esos cambios (ver `PENDIENTES.md` en la misma carpeta).
+- La rama se integró a `develop` sin conflictos.
