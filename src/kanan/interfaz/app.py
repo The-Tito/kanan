@@ -231,7 +231,7 @@ def cabecera(paso: str, hay_resultado: bool, n_corridas: int, bloqueada: bool = 
     ids = [p for p, _ in PASOS]
     activo = ids.index(paso) if paso in ids else None
     with st.container(key="cabecera"):
-        columnas = st.columns([1.5, 0.9, 1.15, 0.95, 1.0, 0.2, 1.1], vertical_alignment="center")
+        columnas = st.columns([1.95, 0.85, 1.1, 0.85, 0.95, 0.08, 1.02], vertical_alignment="center")
         with columnas[0]:
             html(tema.marca_html())
         for columna, (i, (id_paso, nombre)) in zip(columnas[1:5], enumerate(PASOS), strict=True):
