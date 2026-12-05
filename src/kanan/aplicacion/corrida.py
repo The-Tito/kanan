@@ -276,6 +276,8 @@ def guardar_datos(resultado: ResultadoCorrida, carpeta: Path) -> Path:
     np.savez_compressed(
         carpeta / "historial.npz",
         objetivos=historial.objetivos, violacion=historial.violacion, rangos=historial.rangos,
+        objetivos_antes_poda=historial.objetivos_antes_poda,
+        violacion_antes_poda=historial.violacion_antes_poda,
         hipervolumen=resultado.hipervolumen,
     )  # fmt: skip
     (carpeta / "config_usada.yaml").write_text(
@@ -309,12 +311,13 @@ def guardar_reporte(resultado: ResultadoCorrida, carpeta: Path, avisar: Avisar =
     avisar("Generando figuras")
     figuras = {
         nombre: f"{nombre}.png"
-        for nombre in ("mapa", "riesgo", "evolucion", "hipervolumen", "pareto", "comparacion",
-                       "cajas")  # fmt: skip
+        for nombre in ("mapa", "riesgo", "evolucion", "antes_poda", "hipervolumen", "pareto",
+                       "comparacion", "cajas")  # fmt: skip
     }
     mapas.figura_mapa(mapa, carpeta / figuras["mapa"])
     mapas.figura_riesgo(mapa, carpeta / figuras["riesgo"])
     graficas.figura_evolucion(resultado.ag.historial, carpeta / figuras["evolucion"])
+    graficas.figura_antes_de_poda(resultado.ag.historial, carpeta / figuras["antes_poda"])
     graficas.figura_hipervolumen(resultado.hipervolumen, carpeta / figuras["hipervolumen"])
     graficas.figura_pareto(
         resultado.frente_objetivos,

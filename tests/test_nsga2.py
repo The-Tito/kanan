@@ -5,6 +5,7 @@ from kanan.config import ConfigAG
 from kanan.optimizacion.hipervolumen import hipervolumen, hipervolumen_por_generacion
 from kanan.optimizacion.nsga2 import (
     NSGA2,
+    Historial,
     distancia_apinamiento,
     intercambio_de_bloques,
     ordenamiento_no_dominado,
@@ -112,3 +113,24 @@ def test_eleccion_de_los_tres_planes():
     )
     elegidos = elegir_planes(frente)
     assert elegidos == {MENOR_AREA: 0, MENOR_COSTO: 2, EQUILIBRADO: 3}
+
+
+def test_registra_padres_e_hijos_antes_de_la_poda():
+    config = ConfigAG(poblacion=20, generaciones=8, semilla=3)
+    historial = NSGA2(config, np.zeros(6), np.ones(6)).ejecutar(zdt1).historial
+    assert historial.objetivos_antes_poda.shape == (8, 40, 2)
+    assert historial.violacion_antes_poda.shape == (8, 40)
+    # Los padres de la generación g son la población que quedó tras la poda de g - 1.
+    assert np.array_equal(historial.objetivos_antes_poda[0, :20], historial.objetivos[0])
+    assert np.array_equal(historial.objetivos_antes_poda[3, :20], historial.objetivos[3])
+    mejor, peor, promedio = historial.antes_de_poda()
+    assert mejor.shape == peor.shape == promedio.shape == (8, 2)
+    assert (mejor <= promedio).all() and (promedio <= peor).all()
+    # La poda conserva lo mejor: el mínimo tras la poda es el mismo que antes de ella.
+    assert np.allclose(mejor, historial.mejor()[1:])
+
+
+def test_un_historial_sin_registro_de_poda_lo_dice():
+    historial = Historial(np.zeros((2, 4, 2)), np.zeros((2, 4)), np.zeros((2, 4), dtype=int))
+    with pytest.raises(ValueError, match="antes de la poda"):
+        historial.antes_de_poda()

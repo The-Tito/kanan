@@ -119,9 +119,29 @@ class Historial:
     objetivos: np.ndarray
     violacion: np.ndarray
     rangos: np.ndarray
+    objetivos_antes_poda: np.ndarray | None = None
+    """Objetivos de padres e hijos juntos (2N) antes de la poda: (generaciones, 2N, objetivos).
+
+    La fila ``g`` corresponde a la generación ``g + 1``: la población inicial no pasa por poda.
+    """
+    violacion_antes_poda: np.ndarray | None = None
+    """Violación de padres e hijos antes de la poda: (generaciones, 2N)."""
 
     def _factibles(self) -> np.ndarray:
         return np.where((self.violacion <= 0)[:, :, None], self.objetivos, np.nan)
+
+    def antes_de_poda(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Mejor, peor y promedio de cada objetivo entre los factibles de padres e hijos, antes
+        de la poda, para las generaciones 1 a G: tres matrices (generaciones, objetivos)."""
+        if self.objetivos_antes_poda is None or self.violacion_antes_poda is None:
+            raise ValueError("este historial no registró la población antes de la poda")
+        factible = (self.violacion_antes_poda <= 0)[:, :, None]
+        valores = np.where(factible, self.objetivos_antes_poda, np.nan)
+        return (
+            np.nanmin(valores, axis=1),
+            np.nanmax(valores, axis=1),
+            np.nanmean(valores, axis=1),
+        )
 
     def mejor(self) -> np.ndarray:
         """Mínimo de cada objetivo por generación: (generaciones, objetivos)."""
@@ -210,6 +230,7 @@ class NSGA2:
         rangos = ordenamiento_no_dominado(objetivos, violacion)
         apin = distancia_apinamiento(objetivos, rangos)
         hist_obj, hist_viol, hist_rangos = [objetivos], [violacion], [rangos]
+        antes_obj, antes_viol = [], []
 
         for generacion in range(1, c.generaciones + 1):
             hijos = self._descendencia(poblacion, rangos, apin)
@@ -219,6 +240,8 @@ class NSGA2:
             todos = np.vstack([poblacion, hijos])
             obj_todos = np.vstack([objetivos, obj_hijos])
             viol_todos = np.concatenate([violacion, viol_hijos])
+            antes_obj.append(obj_todos)
+            antes_viol.append(viol_todos)
             rangos_todos = ordenamiento_no_dominado(obj_todos, viol_todos)
             apin_todos = distancia_apinamiento(obj_todos, rangos_todos)
             sobreviven = np.lexsort((-apin_todos, rangos_todos))[:n]
@@ -233,7 +256,10 @@ class NSGA2:
             if al_avanzar:
                 al_avanzar(generacion, c.generaciones)
 
-        historial = Historial(np.array(hist_obj), np.array(hist_viol), np.array(hist_rangos))
+        historial = Historial(
+            np.array(hist_obj), np.array(hist_viol), np.array(hist_rangos),
+            np.array(antes_obj), np.array(antes_viol),
+        )  # fmt: skip
         return ResultadoAG(
             poblacion, objetivos, violacion, rangos, historial, n * (c.generaciones + 1)
         )

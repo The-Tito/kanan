@@ -111,7 +111,8 @@ class DatosReporte:
     conclusion: str
     parametros: list[tuple[str, str]]
     figuras: dict[str, str]
-    """Rutas relativas: mapa, riesgo, evolucion, hipervolumen, pareto, comparacion, cajas."""
+    """Rutas relativas: mapa, riesgo, evolucion, antes_poda, hipervolumen, pareto, comparacion,
+    cajas."""
     planes: list[PlanReporte]
     comparacion: list[Fila]
     metodos_kanan: set[str] = field(default_factory=set)
@@ -208,6 +209,7 @@ algoritmo nunca vio durante la optimización.</p>
 
 <h2>Evolución del algoritmo</h2>
 {_figura(f["evolucion"], "Mejor valor y promedio de cada objetivo por generación")}
+{_figura(f["antes_poda"], "Mejor, peor y promedio de padres e hijos antes de la poda")}
 {_figura(f["hipervolumen"], "Hipervolumen por generación")}
 {_figura(f["pareto"], "Frente de Pareto en pares de ejes")}
 
