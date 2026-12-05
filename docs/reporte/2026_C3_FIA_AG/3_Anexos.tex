@@ -23,7 +23,7 @@ python -m venv .venv
 La estructura del código sigue capas independientes: \texttt{config.py} (entradas), \texttt{dominio/} (base de conocimiento: catálogos, mapas y plan de brechas), \texttt{simulacion/} (autómata y escenarios), \texttt{optimizacion/} (aptitud, NSGA-II, hipervolumen y selección de planes), \texttt{validacion/} (métodos de referencia y comparación), \texttt{salidas/} (figuras, tablas y reporte), \texttt{aplicacion/} (caso de uso que orquesta una corrida) e \texttt{interfaz/} (aplicación en Streamlit). El módulo de NSGA-II no sabe nada de incendios: recibe una función de evaluación, los límites de los genes y una función de reparación.
 
 \section{Pruebas automatizadas}
-El repositorio tiene 170 casos de prueba de \texttt{pytest} en 19 archivos. En la verificación de esta entrega pasaron 169. Se omitió el caso que consulta INEGI en vivo, habilitado por la variable \texttt{KANAN\_PRUEBAS\_RED}. El analizador de estilo \texttt{ruff} no reportó problemas. Entre ellas están las \emph{pruebas de cordura} del simulador (con viento el fuego se alarga en esa dirección; en pendiente sube más rápido; una brecha continua lo detiene), la convergencia de NSGA-II al frente conocido del problema de prueba ZDT1~\cite{Zitzler2000}, la reproducibilidad de una corrida con la misma semilla y las pruebas del registro antes de la poda que se agregaron para este reporte.
+El repositorio tiene 170 casos de prueba de \texttt{pytest} en 19 archivos. En la verificación de esta entrega pasaron 169. Se omitió el caso que consulta INEGI en vivo, habilitado por la variable \texttt{KANAN\_PRUEBAS\_RED}. El analizador de estilo \texttt{ruff} no reportó problemas. Entre ellas están las \emph{pruebas de cordura} del simulador (con viento el fuego se alarga en esa dirección; en pendiente sube más rápido; una brecha continua lo detiene), la convergencia de NSGA-II al frente conocido del problema de prueba ZDT1~\cite{Zitzler2000}, la reproducibilidad de una corrida con la misma semilla y las pruebas del registro antes de la poda.
 
 \begin{table}[H]
 \centering\small
@@ -58,16 +58,16 @@ El repositorio tiene 170 casos de prueba de \texttt{pytest} en 19 archivos. En l
 \label{TBL_Pruebas}
 \end{table}
 
-\section{Cambio al código hecho para este reporte}
+\section{Registro de la población antes de la poda}
 \begin{flushleft}
-La plantilla pide graficar el mejor, el peor y el promedio \emph{antes de la poda}. El historial de Kanan solo guardaba la población después de la poda, así que se agregó el registro de padres e hijos ($2N$ planes) en cada generación, antes de seleccionar a los sobrevivientes:
+Para graficar el mejor, el peor y el promedio \emph{antes de la poda}, además de la población sobreviviente, el historial de Kanan registra a padres e hijos juntos ($2N$ planes) en cada generación, antes de seleccionar a los sobrevivientes:
 \begin{itemize}
-  \item \texttt{optimizacion/nsga2.py}: el \texttt{Historial} gana los campos \texttt{objetivos\_antes\_poda} y \texttt{violacion\_antes\_poda} y el método \texttt{antes\_de\_poda()}, que devuelve el mejor, el peor y el promedio de cada objetivo entre los planes factibles.
-  \item \texttt{salidas/graficas.py}: nueva figura \texttt{figura\_antes\_de\_poda}; \texttt{aplicacion/corrida.py} la guarda como \texttt{antes\_poda.png} y agrega los dos arreglos a \texttt{historial.npz}; el reporte HTML y la vista ``Evolución'' de la aplicación la muestran.
-  \item Pruebas nuevas en \texttt{tests/test\_nsga2.py}: forma de los arreglos, que los padres registrados sean la población anterior, que mejor $\le$ promedio $\le$ peor, y que el mejor valor antes de la poda coincida con el de después (la poda es elitista).
+  \item \texttt{optimizacion/nsga2.py}: el \texttt{Historial} incluye los campos \texttt{objetivos\_antes\_poda} y \texttt{violacion\_antes\_poda} y el método \texttt{antes\_de\_poda()}, que devuelve el mejor, el peor y el promedio de cada objetivo entre los planes factibles.
+  \item \texttt{salidas/graficas.py}: figura \texttt{figura\_antes\_de\_poda}; \texttt{aplicacion/corrida.py} la guarda como \texttt{antes\_poda.png} y agrega los dos arreglos a \texttt{historial.npz}; el reporte HTML y la vista ``Evolución'' de la aplicación la muestran.
+  \item Pruebas en \texttt{tests/test\_nsga2.py}: forma de los arreglos, que los padres registrados sean la población anterior, que mejor $\le$ promedio $\le$ peor, y que el mejor valor antes de la poda coincida con el de después (la poda es elitista).
 \end{itemize}
 \end{flushleft}
-El cambio no modifica el algoritmo: solo guarda una copia de los objetivos que ya se calculaban en cada generación, sin consumir números aleatorios, así que la selección, la cruza y la mutación siguen igual. Todas las pruebas que ya existían, incluida la de reproducibilidad, siguen pasando.
+Este registro no interviene en el algoritmo: solo guarda una copia de los objetivos que se calculan en cada generación, sin consumir números aleatorios, de modo que la selección, la cruza, la mutación y la reproducibilidad se mantienen intactas.
 
 \section{Limitaciones declaradas por el sistema}
 Kanan muestra estas notas junto a cada resultado; se reproducen porque acotan cómo deben leerse las cifras de este reporte:
