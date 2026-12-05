@@ -1,0 +1,31 @@
+\chapter{Conclusiones y recomendaciones}
+
+
+\section{Conclusiones}
+\paragraph{¿Qué se aprendió?} Kanan muestra que un algoritmo genético multiobjetivo puede ubicar brechas cortafuego mejor que las alternativas simples cuando la calidad de un plan solo se conoce simulando el fuego. En el mapa sintético de La Sepultura, con el mismo presupuesto y en 500 incendios que el algoritmo nunca vio, el mejor plan redujo el área quemada media en 35.1\,\%, contra 19.7\,\% de una búsqueda aleatoria con el mismo número de evaluaciones; en la zona real de Tres Picos la redujo en 20.2\,\% contra 17.0\,\%. Comparar contra la búsqueda aleatoria fue clave: separa el mérito de la selección, la cruza y la mutación del simple hecho de evaluar veinte mil planes.
+
+También se aprendió que la representación pesa tanto como el algoritmo. Codificar cada brecha como un segmento (inicio, ángulo y longitud) en lugar de celdas sueltas hizo que todo individuo fuera un plan con sentido; cruzar brechas completas permitió heredar barreras que ya funcionaban; y reparar por presupuesto, en lugar de penalizar, hizo que en ninguna generación de los tres escenarios hubiera planes infactibles.
+
+Optimizar cuatro objetivos a la vez obligó a pensar la aptitud como un orden (rango de Pareto y apiñamiento) y no como un número. El resultado es más útil para decidir: en una sola corrida se obtiene todo el abanico de compromisos, y se puede ver, por ejemplo, que en el mapa sintético un plan de \num{53823} pesos protege casi lo mismo que gastar el presupuesto completo en brechas al azar.
+
+Por último, los resultados dependen del paisaje y hay que medirlos fuera de los datos de entrenamiento. Durante el desarrollo, con 30 escenarios por evaluación el algoritmo se ``aprendía'' los incendios (según la bitácora del proyecto, 545 ha en entrenamiento contra \num{1165} en prueba); con 300 escenarios la mejora se sostuvo en prueba. Aun así, en la Frailesca, donde casi todos los incendios son pequeños, el sobreajuste volvió a aparecer (26.2 contra 39.1 ha) y Kanan no superó a los métodos de referencia. Un resultado así solo se detecta si se valida con escenarios nuevos, y por eso se reporta.
+
+\paragraph{¿Qué se haría diferente?}
+\begin{itemize}
+  \item \textbf{Calibrar antes de optimizar.} Los costos de desmonte, los valores ecológicos y los $p_{veg}$ de los tipos de vegetación que no estudió Alexandridis son supuestos; con datos de campo o de CONAFOR los resultados serían defendibles como recomendación y no solo como prototipo.
+  \item \textbf{Ajustar el número de escenarios al paisaje.} En lugar de un número fijo (300), medir la variabilidad del área quemada y aumentar los escenarios hasta que el error de la media sea pequeño frente a las diferencias entre planes, sobre todo en zonas de incendios pequeños como la Frailesca.
+  \item \textbf{Permitir ``apagar'' brechas.} El algoritmo no tiene una forma directa de usar menos de $K$ brechas, y en el Escenario 1 la mandó fuera del mapa. Un gen de activación o un $K$ variable haría más legibles los planes.
+  \item \textbf{Medir la significancia de las diferencias.} Con 500 escenarios comunes a todos los métodos se puede aplicar una prueba pareada (por ejemplo, Wilcoxon) para afirmar con un nivel de confianza si un método es mejor que otro.
+\end{itemize}
+
+\paragraph{¿Qué nuevos proyectos se podrían emprender?} Planificación de brechas en varias temporadas (qué construir este año sabiendo que el siguiente habrá más presupuesto); ubicación conjunta de brechas, torres de vigilancia y brigadas; quemas prescritas como variable de decisión; y el mismo esquema (algoritmo genético sobre un simulador) aplicado a otros problemas de prevención en Chiapas, como la ubicación de bordos contra inundaciones.
+
+\section{Recomendaciones}
+\begin{itemize}
+  \item \textbf{Modelo de fuego.} Calibrar los parámetros del autómata con incendios registrados en Chiapas (perímetros de CONAFOR o de imágenes satelitales) y relacionar los pasos de simulación con tiempo real. Es el módulo que más condiciona la validez de los resultados.
+  \item \textbf{Datos del mapa.} La carta de vegetación de INEGI es 1:250\,000 y la celda de 100 m es diez veces más ancha que una brecha real. Integrar una carta de combustibles más fina y resolver la brecha con su ancho real mejoraría el costo y el efecto de cada brecha.
+  \item \textbf{Viento y clima.} Sustituir los rangos uniformes de viento por series históricas de estaciones meteorológicas de la zona, y considerar la humedad del combustible.
+  \item \textbf{Rendimiento.} La optimización completa tardó de 17 a 51 segundos por escenario en una computadora personal gracias a Numba; para mapas más grandes o más escenarios convendría paralelizar en GPU o en varios equipos.
+  \item \textbf{Validación estadística.} Agregar al reporte de cada corrida intervalos de confianza y una prueba pareada entre métodos (ver arriba).
+  \item \textbf{Interfaz.} La aplicación ya permite elegir cualquier zona de Chiapas, ajustar el presupuesto y explorar el frente; faltaría exportar los planes elegidos a un formato geográfico (por ejemplo, GeoJSON o KML) para llevarlos a campo.
+\end{itemize}

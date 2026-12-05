@@ -38,6 +38,8 @@ addopts = "-q"
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
+# Fragmentos de código citados en el reporte LaTeX: no son módulos ejecutables.
+extend-exclude = ["docs/reporte"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

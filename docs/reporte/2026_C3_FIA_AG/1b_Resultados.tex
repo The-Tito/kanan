@@ -1,0 +1,132 @@
+\section{Resultados}
+\label{SEC_Resultados}
+A continuación, se presentan los resultados obtenidos del sistema \emph{Kanan}. El sistema se ejecutó con tres escenarios diferentes, los tres disponibles en la aplicación, con el fin de evaluar su rendimiento:
+\begin{enumerate}
+  \item \textbf{Escenario 1}: mapa \emph{sintético} con los rasgos de La Sepultura (fuente ``Sintético'' de la aplicación).
+  \item \textbf{Escenario 2}: zona real de La Sepultura con datos de INEGI y CONANP, la zona de ejemplo ``La Sepultura (zona núcleo Tres Picos)'' de la aplicación (centro en $-93.71$, $16.29$).
+  \item \textbf{Escenario 3}: zona real de la Frailesca con datos de INEGI, la zona de ejemplo ``Frailesca (Villaflores)'' (centro en $-93.27$, $16.23$), un paisaje agrícola fuera de la reserva.
+\end{enumerate}
+Los tres se corrieron con el preajuste ``Completa'' de la aplicación ($N = 100$ individuos, $G = 200$ generaciones, 300 escenarios de entrenamiento y 500 de prueba) y el resto de los parámetros por omisión (Tabla~\ref{TBL_Requerimientos}). La configuración se armó con la misma función que usa la aplicación (\texttt{interfaz/estado.py}) y la corrida con el mismo caso de uso (\texttt{aplicacion/corrida.py}); las figuras son las que Kanan genera con \texttt{-{}-reporte}. Para comprobar que los resultados son reproducibles, cada escenario se volvió a correr desde cero: en los tres el frente de Pareto obtenido coincidió con el de la primera corrida. Los tiempos que se reportan son los de la primera corrida en el equipo de los autores; en la segunda fueron mayores porque el equipo estaba ocupado con otros procesos.
+
+Para cada escenario se documenta:
+\begin{enumerate}
+    \item \textbf{Escenario}: el mapa del área de estudio (vegetación, relieve, agua, poblados, caminos, infraestructura y zona núcleo) y sus cifras principales.
+    \item \textbf{Configuración del Algoritmo}: los parámetros con que se corrió. En la aplicación se eligen en los pasos ``Zona'' y ``Configurar'' (Figuras~\ref{FIG_AppZona} a~\ref{FIG_AppConfigurar}).
+    \item \textbf{Salidas}
+    \begin{itemize}
+        \item \textbf{Gráfica de evolución de las variables de optimización}: una gráfica por objetivo con el valor del mejor individuo y el promedio de la población (ya podada) en cada generación.
+        \item \textbf{Gráfica de evolución de la aptitud}: el mejor, el peor y el promedio de cada objetivo entre padres e hijos \emph{antes de la poda} (registro agregado para este reporte), más el hipervolumen por generación, que resume el avance del frente en un solo número (apartado~\ref{PAR_Aptitud}).
+        \item \textbf{Mejor individuo}: el plan de menor área quemada en el mapa, sus genes, su efecto en la probabilidad de quema, un incendio de prueba sin y con el plan, y la comparación contra los métodos de referencia en 500 escenarios que el algoritmo nunca vio.
+    \end{itemize}
+\end{enumerate}
+
+Los métodos de referencia, todos con el mismo presupuesto, son: \emph{sin brechas} (el peor caso), \emph{brechas al azar} (30 planes al azar escalados para gastar todo el presupuesto; si el AG no los supera, no está aprendiendo nada), \emph{alrededor de poblados} (una práctica intuitiva: las $K$ brechas se reparten entre los poblados del lado de donde viene el viento) y \emph{búsqueda aleatoria} con el mismo número de evaluaciones que el AG (\num{20100} planes), que separa el mérito del algoritmo del simple esfuerzo de cómputo.
+
+\subsection{La aplicación}
+Las Figuras~\ref{FIG_AppZona} a~\ref{FIG_AppEvolucion} muestran la aplicación con el Escenario~1: el paso ``Zona'' con las dos fuentes de mapa, el paso ``Configurar'' con el preajuste ``Completa'', la pantalla de resultado y la exploración de planes y de la evolución. Las cifras que muestra la aplicación son las mismas de las tablas del Escenario~1, porque la corrida es determinista.
+
+\input{resultados/app}
+
+\clearpage
+\subsection{Escenario 1: mapa sintético de La Sepultura}
+\subsubsection{Escenario}
+El mapa sintético (Figura~\ref{FIG_e1_mapa}) tiene $80\times 80$ celdas de 100 m (\num{6400} ha), con elevación de 300 a \num{1580} m y pendiente mediana de $8.2^\circ$. La sierra sube hacia el noreste y la vegetación se ordena por altitud: \num{2866} celdas de bosque de pino-encino, \num{2264} de selva baja caducifolia, 721 de pastizal, 212 de bosque mesófilo, 136 de agricultura, 174 de agua (un río) y 27 de poblado (tres poblados). La zona núcleo ocupa 940 celdas en la parte alta, hay 2 celdas de infraestructura y 84 de camino. El riesgo de ignición es mayor cerca de caminos y cultivos. Sin brechas, un incendio de prueba quema en promedio \num{1317.7} ha.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{e1/mapa.png}
+\caption{Escenario 1: mapa sintético del área de estudio.}
+\label{FIG_e1_mapa}
+\end{figure}
+
+\subsubsection{Configuración del algoritmo}
+\input{resultados/e1_config}
+
+\subsubsection{Salidas}
+\paragraph{Evolución de las variables de optimización.} En la Figura~\ref{FIG_e1_evolucion}, el mejor valor de cada objetivo baja de forma escalonada: el área quemada pasa de \num{1077.4} ha en la población inicial a \num{765.6} ha en la generación 200, y el valor afectado de 641.1 a 488.6 ha ponderadas. El mejor costo y el mejor impacto llegan casi a cero porque el extremo barato del frente son planes que casi no construyen (brechas que salen del mapa); por eso para elegir el plan de menor costo se exige una reducción mínima de área (apartado~\ref{PAR_Aptitud}). El promedio de la población no converge a un punto: se mantiene lejos del mejor porque NSGA-II conserva planes repartidos a lo largo de todo el frente, de los más protectores a los más baratos.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{e1/evolucion.png}
+\caption{Escenario 1: mejor valor y promedio de cada objetivo por generación (población después de la poda).}
+\label{FIG_e1_evolucion}
+\end{figure}
+
+\paragraph{Evolución de la aptitud.} La Figura~\ref{FIG_e1_antes_poda} muestra el mejor, el peor y el promedio de los $2N = 200$ planes (padres e hijos) antes de cada poda. El mejor coincide con el de la Figura~\ref{FIG_e1_evolucion} porque la poda es elitista: ningún mejor valor se pierde. El peor valor de cada objetivo apenas cambia (cerca de \num{1300} ha quemadas, el presupuesto completo en costo) porque cada generación produce hijos malos que la poda descarta; la distancia entre el peor y el mejor muestra la presión de selección de la poda. En ninguna generación hubo planes infactibles: la reparación por presupuesto los evitó todos. El hipervolumen (Figura~\ref{FIG_e1_hv}) sube de 0.003 en la población inicial a 0.275 en la generación 200; crece rápido en las primeras 25 generaciones y después lentamente, lo que indica que la corrida está cerca de estabilizarse. El frente final tiene 98 planes no dominados (Figura~\ref{FIG_e1_pareto}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{e1/antes_poda.png}
+\caption{Escenario 1: mejor, peor y promedio de cada objetivo entre padres e hijos antes de la poda.}
+\label{FIG_e1_antes_poda}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.48\textwidth}
+\includegraphics[width=\textwidth]{e1/hipervolumen.png}
+\caption{Hipervolumen por generación.}
+\label{FIG_e1_hv}
+\end{subfigure}\hfill
+\begin{subfigure}{0.50\textwidth}
+\includegraphics[width=\textwidth]{e1/pareto.png}
+\caption{Frente de Pareto final en los seis pares de ejes.}
+\label{FIG_e1_pareto}
+\end{subfigure}
+\caption{Escenario 1: avance del frente y frente final, con los tres planes elegidos resaltados.}
+\end{figure}
+
+\paragraph{Mejor individuo.} El plan de menor área quemada (Figura~\ref{FIG_e1_plan}, genes en la Tabla~\ref{TBL_e1_genes}) gasta todo el presupuesto en siete brechas: la brecha 2 empieza en la esquina sureste con dirección sur, sale del mapa y no se construye (el algoritmo no tiene forma de ``apagar'' una brecha, así que la manda fuera del mapa). Las brechas 1, 3, 7 y 8 empiezan o terminan sobre el río, de modo que río y brechas forman barreras más largas que cualquier brecha sola, y las brechas 3, 5 y 6 rodean por el norte y el este al poblado del sureste, donde el riesgo de ignición es alto. Con este plan, la probabilidad media de quema de una celda baja de 20.6\,\% a 13.4\,\% (Figura~\ref{FIG_e1_prob}). En el incendio de prueba 197 (Figura~\ref{FIG_e1_incendio}), que sin brechas quema \num{2931} ha, el plan lo contiene en 20 ha.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{e1/plan_menor_area_mapa.png}
+\caption{Escenario 1: mejor individuo (plan de menor área quemada) sobre el mapa; los números identifican cada brecha.}
+\label{FIG_e1_plan}
+\end{figure}
+
+\input{resultados/e1_genes}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{e1/plan_menor_area_probabilidad.png}
+\caption{Escenario 1: probabilidad de que arda cada celda en los 500 escenarios de prueba, sin y con el mejor plan.}
+\label{FIG_e1_prob}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{e1/incendio_cuadros.png}
+\caption{Escenario 1: el mismo incendio de prueba sin brechas (arriba) y con el mejor plan (abajo), a un tercio, dos tercios y al final de la simulación.}
+\label{FIG_e1_incendio}
+\end{figure}
+
+La Tabla~\ref{TBL_e1_comparacion} y la Figura~\ref{FIG_e1_comparacion} son el resultado contundente del escenario: con el mismo presupuesto, en 500 incendios que el algoritmo nunca vio, el plan de menor área de Kanan deja arder en promedio \num{855.3} ha, un 35.1\,\% menos que sin brechas (\num{1317.7} ha), contra 7.7\,\% de las brechas al azar, 17.4\,\% de las brechas alrededor de los poblados y 19.7\,\% de la búsqueda aleatoria con las mismas evaluaciones. También tiene el menor valor afectado, la menor mediana y el menor percentil 90. El plan de menor costo e impacto logra con \num{53823} pesos (15\,\% del presupuesto) una reducción de 7.1\,\%, casi la misma que las brechas al azar con todo el presupuesto (7.7\,\%). La Tabla~\ref{TBL_e1_planes} muestra que en entrenamiento el mejor plan obtuvo 765.6 ha y en prueba 855.3 ha: la diferencia mide cuánto se ajustó el algoritmo a los incendios que vio.
+
+\input{resultados/e1_comparacion}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{e1/comparacion.png}
+\caption{Escenario 1: área quemada media por método en los escenarios de prueba.}
+\label{FIG_e1_comparacion}
+\end{figure}
+
+\input{resultados/e1_planes}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\textwidth]{e1/plan_equilibrado_mapa.png}
+\caption{Más equilibrado.}
+\end{subfigure}\hfill
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\textwidth]{e1/plan_menor_costo_impacto_mapa.png}
+\caption{Menor costo e impacto.}
+\end{subfigure}
+\caption{Escenario 1: los otros dos planes elegidos del frente.}
+\label{FIG_e1_otros}
+\end{figure}
+
+\clearpage
+\input{1c_Escenarios23}

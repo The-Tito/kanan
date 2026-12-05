@@ -1,0 +1,21 @@
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{|l|X|}
+\hline
+\textbf{Parámetro} & \textbf{Valor} \\ \hline
+Mapa & INEGI, centro (-93.710, 16.290); $80\times80$ celdas de 100 m \\ \hline
+Brechas & $K=8$, de 300 a 2500 m, ancho 10 m \\ \hline
+Presupuesto & 350\,000 pesos \\ \hline
+Fuego & $p_h=0.58$, $c_1=0.045$, $c_2=0.131$, $a=0.078$, máximo 45 pasos \\ \hline
+Viento & 2 a 10 m/s, hacia 120° a 240° \\ \hline
+Escenarios & 300 de entrenamiento, 500 de prueba (semilla 2026) \\ \hline
+Población y generaciones & $N=100$, $G=200$ \\ \hline
+Cruza & $p_c=0.9$, intercambio de brecha 0.5, $\eta_c=15$ \\ \hline
+Mutación & $p_m=1/32$, $\eta_m=20$ \\ \hline
+Semilla del AG & 42 \\ \hline
+Evaluaciones & 20\,100 planes (6\,030\,000 incendios) \\ \hline
+Tiempo medido & optimización 51.4 s, validación 56.6 s \\ \hline
+\end{tabularx}
+\caption[Configuración, escenario 2]{Configuración del algoritmo en el escenario 2 (archivo \texttt{config\_usada.yaml} de la corrida).}
+\label{TBL_e2_config}
+\end{table}
