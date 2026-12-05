@@ -263,12 +263,16 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
   position: sticky; top: 0; z-index: 100;
 }}
 .st-key-cabecera {{
-  background: var(--mando); padding: 0.55rem 0; margin-bottom: 0;
+  background: var(--mando); padding: 0.65rem 0; margin-bottom: 0;
   box-shadow: 0 0 0 100vmax var(--mando); clip-path: inset(0 -100vmax);
 }}
 .k-marca {{ display: flex; align-items: center; gap: 10px; color: var(--mando-texto); }}
+.k-marca svg {{ flex: none; }}
 .k-marca b {{ font: 700 21px/1 var(--texto); letter-spacing: -0.01em; }}
-.k-marca span {{ display: block; font: 500 11.5px/1.2 var(--texto); color: var(--mando-tenue); }}
+.k-marca span {{
+  display: block; font: 500 11.5px/1.25 var(--texto); color: var(--mando-tenue);
+  white-space: nowrap;
+}}
 [class*="st-key-nav-"] button {{
   border: none; border-radius: var(--radio); background: transparent; color: var(--mando-tenue);
   font-weight: 500; padding: 0.4rem 0.7rem; min-height: 0; justify-content: flex-start;
@@ -434,6 +438,7 @@ div[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) {
 
 /* Pantallas angostas ----------------------------------------------------------------------- */
 @media (max-width: 900px) {{
+  .k-marca span {{ white-space: normal; }}
   .k-hero h1 {{ font-size: 24px; }}
   .k-cifra {{ font-size: 26px; }}
   .k-barra {{ grid-template-columns: minmax(90px, 140px) 1fr 60px; }}
